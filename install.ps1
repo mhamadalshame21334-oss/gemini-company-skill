@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-  Install and enable the Company 3D Swarm Campus v2.0 plugin across AI platforms on Windows.
+  Install and enable Gemini Company Skill v3.0 (2.5D Pixel Campus + 5-Pillar Low-Usage Swarm + 15-Tool MCP + company CLI) on Windows.
 #>
 param(
-  [ValidateSet('antigravity', 'claude', 'cursor', 'windsurf', 'codex', 'all')]
-  [string]$Platform = 'antigravity',
+  [ValidateSet('gemini', 'antigravity', 'claude', 'cursor', 'windsurf', 'codex', 'all')]
+  [string]$Platform = 'gemini',
   [switch]$DryRun
 )
 
@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PluginName = "company"
 
-Write-Host "==> Installing '$PluginName' v2.0.0 (platform: $Platform)" -ForegroundColor Cyan
+Write-Host "==> Installing '$PluginName' v3.0.0 (platform: $Platform)" -ForegroundColor Cyan
 Write-Host "    Source: $ScriptDir"
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
@@ -21,7 +21,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 }
 
 if ($DryRun) {
-  Write-Host "[dry-run] Would install '$PluginName' for platform '$Platform'"
+  Write-Host "[dry-run] Would install '$PluginName' v3.0.0 for platform '$Platform' and add company.cmd shim"
   exit 0
 }
 
@@ -50,6 +50,27 @@ fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
   node -e $Patch $CfgPath $McpScript
 }
 
+function Install-CliShim([string]$TargetRepo) {
+  $BinDir = Join-Path $env:USERPROFILE ".local\bin"
+  New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+  $CliPath = Join-Path $TargetRepo "bin\company.mjs"
+  $ShimPath = Join-Path $BinDir "company.cmd"
+  "@echo off`r`nnode `"$CliPath`" %*`r`n" | Set-Content -Path $ShimPath -Encoding ASCII
+  Write-Host "  [OK] Local CLI shim -> $ShimPath" -ForegroundColor Green
+}
+
+function Install-Gemini {
+  $ExtDir = Join-Path $env:USERPROFILE ".gemini\extensions\$PluginName"
+  $CmdDir = Join-Path $env:USERPROFILE ".gemini\commands"
+  Copy-CleanRepo $ExtDir
+  New-Item -ItemType Directory -Force -Path $CmdDir | Out-Null
+  Copy-Item -Path (Join-Path $ScriptDir "platforms\gemini-company.toml") -Destination (Join-Path $CmdDir "company.toml") -Force
+  Merge-McpJson (Join-Path $env:USERPROFILE ".gemini\settings.json") (Join-Path $ExtDir "mcp\company-mcp.mjs")
+  Install-CliShim $ExtDir
+  Write-Host "  [OK] Gemini CLI extension -> $ExtDir" -ForegroundColor Green
+  Write-Host "  [OK] Gemini /company cmd  -> $CmdDir\company.toml" -ForegroundColor Green
+}
+
 function Install-Antigravity {
   $ConfigDir = Join-Path $env:USERPROFILE ".gemini\config"
   $TargetDir = Join-Path $ConfigDir "plugins\$PluginName"
@@ -68,6 +89,7 @@ cfg.plugins[pluginName] = { ...(cfg.plugins[pluginName] || {}), enabled: true };
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 "@
   node -e $NodePatch $ConfigFile $PluginName
+  Install-CliShim $TargetDir
   if (Get-Command agy -ErrorAction SilentlyContinue) { agy plugin install $ScriptDir }
   Write-Host "  [OK] Antigravity plugin -> $TargetDir" -ForegroundColor Green
 }
@@ -84,6 +106,7 @@ function Install-Claude {
   if ($env:APPDATA) {
     Merge-McpJson (Join-Path $env:APPDATA "Claude\claude_desktop_config.json") $McpScript
   }
+  Install-CliShim $PluginDir
   Write-Host "  [OK] Claude Code + Desktop -> $SkillDir" -ForegroundColor Green
 }
 
@@ -94,6 +117,7 @@ function Install-Cursor {
   New-Item -ItemType Directory -Force -Path $RulesDir | Out-Null
   Copy-Item -Path (Join-Path $ScriptDir ".cursor\rules\company.mdc") -Destination (Join-Path $RulesDir "company.mdc") -Force
   Merge-McpJson (Join-Path $env:USERPROFILE ".cursor\mcp.json") (Join-Path $PluginDir "mcp\company-mcp.mjs")
+  Install-CliShim $PluginDir
   Write-Host "  [OK] Cursor rules + MCP -> $RulesDir\company.mdc" -ForegroundColor Green
 }
 
@@ -104,25 +128,31 @@ function Install-Windsurf {
   New-Item -ItemType Directory -Force -Path $MemDir | Out-Null
   Copy-Item -Path (Join-Path $ScriptDir ".windsurf\rules\company.md") -Destination (Join-Path $MemDir "company.md") -Force
   Merge-McpJson (Join-Path $env:USERPROFILE ".codeium\windsurf\mcp_config.json") (Join-Path $PluginDir "mcp\company-mcp.mjs")
+  Install-CliShim $PluginDir
   Write-Host "  [OK] Windsurf rules + MCP -> $MemDir\company.md" -ForegroundColor Green
 }
 
 function Install-Codex {
   $SkillDir = Join-Path $env:USERPROFILE ".codex\skills\$PluginName"
+  $PluginDir = Join-Path $env:USERPROFILE ".codex\plugins\$PluginName"
+  Copy-CleanRepo $PluginDir
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SkillDir) | Out-Null
   if (Test-Path $SkillDir) { Remove-Item -Recurse -Force $SkillDir }
   Copy-Item -Path (Join-Path $ScriptDir "skills\$PluginName") -Destination $SkillDir -Recurse -Force
   Copy-Item -Path (Join-Path $ScriptDir "AGENTS.md") -Destination (Join-Path $SkillDir "AGENTS.md") -Force
+  Install-CliShim $PluginDir
   Write-Host "  [OK] OpenAI Codex skill -> $SkillDir" -ForegroundColor Green
 }
 
 switch ($Platform) {
+  'gemini' { Install-Gemini }
   'antigravity' { Install-Antigravity }
   'claude' { Install-Claude }
   'cursor' { Install-Cursor }
   'windsurf' { Install-Windsurf }
   'codex' { Install-Codex }
   'all' {
+    Install-Gemini
     Install-Antigravity
     Install-Claude
     Install-Cursor
@@ -132,4 +162,4 @@ switch ($Platform) {
 }
 
 Write-Host ""
-Write-Host "[install] Done! Start a new session and run: /company <your project goal>" -ForegroundColor Green
+Write-Host "[install] Done! Ensure %USERPROFILE%\.local\bin is on PATH, then run 'company start' or '/company <goal>'." -ForegroundColor Green

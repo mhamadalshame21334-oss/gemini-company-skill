@@ -1,15 +1,19 @@
 {
-  "name": "company-swarm-plugin",
-  "version": "2.0.0",
+  "name": "gemini-company-skill",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Cross-platform AI Company 3D Swarm Campus & /company Skill (Antigravity, Claude Code/Desktop, Cursor, Windsurf, Codex/ChatGPT) with 4 default departments, Smart Grill-Me Staffer, and 12-tool stdio + Remote HTTP/SSE MCP.",
+  "bin": {
+    "company": "./bin/company.mjs"
+  },
+  "description": "Gemini Company Skill v3.0 — True 2.5D Pixel-Art Studio Ghibli Multi-Department AI Campus, 5-Pillar Low-Usage Swarm Engine, Google Gemini AI integration, portable company-dna/v3 presets, and 15-tool MCP server.",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
     "start": "node server/office-server.mjs",
+    "company": "node bin/company.mjs",
     "mcp": "node mcp/company-mcp.mjs",
     "test": "node --test tests/plugin.test.mjs",
     "package": "node scripts/package-release.mjs",

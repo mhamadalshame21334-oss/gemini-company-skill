@@ -2,7 +2,7 @@
   "mcpServers": {
     "company-office": {
       "command": "node",
-      "args": ["/REPLACE/WITH/ABSOLUTE/PATH/TO/company-swarm-plugin/mcp/company-mcp.mjs"]
+      "args": ["/REPLACE/WITH/ABSOLUTE/PATH/TO/gemini-company-skill/mcp/company-mcp.mjs"]
     }
   }
 }

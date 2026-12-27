@@ -1,13 +1,13 @@
 {
   "name": "company",
-  "version": "2.0.0",
-  "description": "Studio Ghibli 16-bit chibi 3D multi-department company campus (Software HQ, UI/UX, Game Dev, Video Dev) with Smart Grill-Me Staffer and 12-tool stdio/HTTP/SSE MCP server.",
+  "version": "3.0.0",
+  "description": "Gemini Company Skill v3.0 — True 2.5D orthographic pixel-art Ghibli campus, 5-Pillar Low-Usage Swarm Engine, @critic Calcifer, portable company-dna/v3 presets, and 15-tool stdio/HTTP/SSE MCP server.",
   "author": {
     "name": "mhamadalshame21334-oss",
     "url": "https://github.com/mhamadalshame21334-oss"
   },
-  "homepage": "https://mhamadalshame21334-oss.github.io/company-swarm-plugin/",
-  "repository": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
+  "homepage": "https://mhamadalshame21334-oss.github.io/gemini-company-skill/",
+  "repository": "https://github.com/mhamadalshame21334-oss/gemini-company-skill",
   "license": "MIT",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json"

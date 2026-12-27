@@ -101,8 +101,9 @@ export class CharacterManager {
         emissiveIntensity: src.emissiveIntensity || 0,
       });
       if (next.map) {
-        next.map.magFilter = THREE.LinearFilter;
-        next.map.minFilter = THREE.LinearMipmapLinearFilter;
+        next.map.magFilter = THREE.NearestFilter;
+        next.map.minFilter = THREE.NearestFilter;
+        next.map.generateMipmaps = false;
         next.map.needsUpdate = true;
       }
       return next;
@@ -281,8 +282,9 @@ export class CharacterManager {
 
   rebuildPickables() { this.pickables = [...this.actors.values()].map((a) => a.hit); }
 
-  update(dt, camera, w, h, companyZoneTargets) {
+  update(dt, camera, w, h, companyZoneTargets, activeCompanyFilter = 'all') {
     const tmp = new THREE.Vector3();
+    const visiblePlates = [];
     for (const actor of this.actors.values()) {
       if (actor.handoffTimer > 0) {
         actor.handoffTimer -= dt;
@@ -312,13 +314,25 @@ export class CharacterManager {
       }
       actor.mixer.update(dt);
 
-      tmp.set(actor.root.position.x, 1.62, actor.root.position.z).project(camera);
-      if (tmp.z < 1 && tmp.z > -1) {
-        actor.nameplateEl.style.left = `${(tmp.x * 0.5 + 0.5) * w}px`;
-        actor.nameplateEl.style.top = `${(-tmp.y * 0.5 + 0.5) * h}px`;
-        actor.nameplateEl.style.opacity = '1';
-      } else {
+      const inFocusedRoom = !activeCompanyFilter || activeCompanyFilter === 'all' || actor.homeAgent?.companyId === activeCompanyFilter;
+      if (!inFocusedRoom) {
         actor.nameplateEl.style.opacity = '0';
+        actor.nameplateEl.style.pointerEvents = 'none';
+      } else {
+        tmp.set(actor.root.position.x, 1.66, actor.root.position.z).project(camera);
+        if (tmp.z < 1 && tmp.z > -1) {
+          const sx = (tmp.x * 0.5 + 0.5) * w;
+          const sy = (-tmp.y * 0.5 + 0.5) * h;
+          if (sx > -40 && sx < w + 40 && sy > 20 && sy < h + 20) {
+            visiblePlates.push({ actor, x: sx, y: sy });
+          } else {
+            actor.nameplateEl.style.opacity = '0';
+            actor.nameplateEl.style.pointerEvents = 'none';
+          }
+        } else {
+          actor.nameplateEl.style.opacity = '0';
+          actor.nameplateEl.style.pointerEvents = 'none';
+        }
       }
       if (actor.id === this.selectedId) {
         this.selectionRing.position.x = actor.root.position.x;
@@ -326,6 +340,28 @@ export class CharacterManager {
         const s = 1 + Math.sin(performance.now() * 0.005) * 0.08;
         this.selectionRing.scale.set(s, s, 1);
       }
+    }
+
+    // Fast 2D anti-overlap nudge so compact [● Name] badges stay unobstructed
+    visiblePlates.sort((a, b) => a.y - b.y || a.x - b.x);
+    const minDx = 76;
+    const minDy = 22;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < visiblePlates.length; i++) {
+        for (let j = i + 1; j < visiblePlates.length; j++) {
+          const a = visiblePlates[i];
+          const b = visiblePlates[j];
+          if (Math.abs(a.x - b.x) < minDx && Math.abs(a.y - b.y) < minDy) {
+            b.y = Math.max(54, a.y - minDy);
+          }
+        }
+      }
+    }
+    for (const p of visiblePlates) {
+      p.actor.nameplateEl.style.left = `${Math.round(p.x)}px`;
+      p.actor.nameplateEl.style.top = `${Math.round(Math.max(54, p.y))}px`;
+      p.actor.nameplateEl.style.opacity = '1';
+      p.actor.nameplateEl.style.pointerEvents = 'auto';
     }
   }
 }

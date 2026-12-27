@@ -18,8 +18,9 @@ export function createToonGradientMap() {
 
 function makePainterlyTexture(canvas, repeatX = 1, repeatY = 1) {
   const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   if (repeatX !== 1 || repeatY !== 1) {
     tex.wrapS = THREE.RepeatWrapping;
@@ -317,6 +318,9 @@ export function createMonitorTexture() {
   canvas.height = 160;
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   texture.colorSpace = THREE.SRGBColorSpace;
   return { canvas, ctx, texture };
 }
@@ -377,6 +381,9 @@ export function createWhiteboardTexture() {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   texture.colorSpace = THREE.SRGBColorSpace;
   return { canvas, ctx, texture };
 }

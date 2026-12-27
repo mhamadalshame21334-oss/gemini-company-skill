@@ -1,6 +1,7 @@
-# Windsurf Rule — Company 3D Swarm Campus (`/company`)
+# Windsurf Rule — Gemini Company Skill v3.0 (`/company`)
 
-When the user invokes `/company` or wants a structured multi-department team (Software Dev HQ with shared PM & PO, UI/UX Design Studio, Game Dev Studio, Video Dev Studio):
-1. Follow `skills/company/SKILL.md` and `skills/company/references/roles.md`.
-2. Run the **Smart Grill-Me** interview first (project type, deliverables, scope, budget, leadership) and show an editable staffing plan.
-3. If `company-office` MCP is connected (`./mcp/company-mcp.mjs` or Remote Cloud `/mcp`), call `company_recommend_staffing` and `company_apply_staffing`, then keep statuses synced through `company_update_agent` and `company_sync_plan`.
+When the user invokes `/company` or wants a structured multi-department AI studio (Software Dev HQ with shared PM & PO + `@critic` Calcifer, UI/UX Studio, Game Dev Studio, Video Dev Studio):
+1. Follow `skills/company/SKILL.md` and load `skills/company/references/*.md` only when triggered.
+2. Enforce the **5 Low-Usage Swarm Laws**: Scout-Once `<=45-line` read-only Context Pack (`company_scout_project`), 0-spawn default for chat/planning/1–2 file edits, Brain-vs-Hands model routing, 0-token idle parking, and real Wave-3 QA tests.
+3. Present the 3-Tier Trade-Off Matrix (`Option A: Best Usage`, `Option B: Balanced Mid [Recommended]`, `Option C: Best Time`) via `company_recommend_staffing` before spawning or editing.
+4. Keep `company-dna/v3` presets strictly outside project repos (`~/.company-office/presets/`) using `company_save_preset` / `company_load_preset`.

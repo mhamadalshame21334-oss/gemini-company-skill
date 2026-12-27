@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v2.0.0)"
+        description: "Release tag to publish (e.g. v3.0.0)"
         required: false
-        default: "v2.0.0"
+        default: "v3.0.0"
 
 permissions:
   contents: write
@@ -36,30 +36,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
-          TAG="${INPUT_TAG:-${GITHUB_REF_NAME:-v2.0.0}}"
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME:-v3.0.0}}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber
           else
             NOTES_FILE="$(mktemp)"
             cat <<EOF > "$NOTES_FILE"
-          ## What's New in $TAG
+          ## What's New in $TAG — Gemini Company Skill v3.0
 
-          - **6-Plot Studio Ghibli Campus & 4 Default Departments (15 Agents)**
-            - Software Development HQ (Plot 0): shared Product Manager (Elena) & Product Owner (Maya), Architect, Frontend, Backend, QA
-            - UI/UX Design Studio (Plot 1): UI/UX Lead, Brand & Visual Designer, Motion & Prototype Designer
-            - Game Development Studio (Plot 2): Game Designer, Gameplay Programmer, 3D & Level Artist
-            - Video Development Studio (Plot 3): Video Director & Scriptwriter, Motion & VFX Editor, Sound & Post Producer
-            - Plots 4 & 5 remain open for custom / third-party departments via + Bldg
-          - **Smart Grill-Me Staffer**: Interactive pre-flight interview in both the /company AI Skill and 3D Campus UI with editable department/agent checkboxes, model tiers, cost tier preview, and live campus sync.
-          - **Visible Quick-Fire & Team Manager**: Inline two-click Fire button on every Roster row, bulk fire checkboxes, move-agent-between-buildings dropdown, Close Dept button, and archived usage tracking.
-          - **12-Tool Stdio + Remote Cloud HTTP/SSE MCP**: Added /mcp (Streamable HTTP) and /sse (legacy SSE) with optional COMPANY_MCP_TOKEN Bearer auth, plus company_recommend_staffing and company_apply_staffing.
-          - **Multi-Platform Adapters & Installers**: Native support for Antigravity, Claude Code, Claude Desktop, Cursor, Windsurf, and OpenAI Codex / ChatGPT via install.sh --platform and install.ps1 -Platform.
-
-          ### Downloads
-          - company-swarm-plugin-$TAG.zip — Full runnable 3D campus, 11 Ghibli chibi GLBs + companions, 12-tool MCP server, adapters & installers.
-          - company-skill-pack-$TAG.zip — Lightweight universal skill, rules, and MCP config pack.
+          - **True 2.5D Orthographic Pixel-Art Cutaway & Ultra-Minimalist Pixel HUD**
+            - Crisp \`THREE.NearestFilter\` textures (no mipmaps) with preserved \`#44352B\` espresso inverted-hull outlines on all 11 Ghibli chibi GLB rigs + cat/owl companions.
+            - \`THREE.OrthographicCamera\` at \`[+18, +16.5, +18]\` isometric cutaway defaulting to single-room focus (\`1 Software\`, \`2 UI/UX\`, \`3 Game\`, \`4 Video\`, \`5 All\`).
+            - Minimal top-left room pill, top-right 4-button mini-pill (\`⚡ Cost\`, \`🧠 Staff\`, \`▶\`, \`☰\` \`Ctrl/Cmd+K\` Command Menu), collapsible bottom avatar dock with 2-click \`🔥\` quick-fire, and compact 340px right inspector card.
+          - **Chat-First \`/company\` v3.0 Skill & 5-Pillar "Max Quality, Least Usage" Swarm Engine**
+            - Progressive-disclosure playbooks under \`skills/company/references/\` (\`grill-modules.md\`, \`boardroom-protocol.md\`, \`commands-and-dna.md\`, \`roles.md\`).
+            - 3-Tier Trade-Off Matrix (\`Best Usage\`, \`Balanced Mid [Recommended]\`, \`Best Time\`), \`!pitch\` + dedicated \`@critic\` Calcifer stress-test, 4 personality presets, and sticky \`@<agent>\` 1-on-1 rooms with silent PO Maya sync.
+          - **Any Local Project CLI (\`company\`), Google Gemini AI Integration & 15-Tool MCP**
+            - Read-only \`company scout\` (\`<=45-line\` Context Pack, zero repo writes) & portable \`company-dna/v3\` presets (\`~/.company-office/presets/\`).
+            - Native \`gemini-extension.json\`, \`GEMINI.md\`, \`platforms/gemini-company.toml\`, and \`platforms/gemini-gem.md\`.
+            - 15 MCP tools (\`company_scout_project\`, \`company_save_preset\`, \`company_load_preset\` added) over stdio, HTTP \`/mcp\`, and SSE \`/sse\`.
           EOF
             gh release create "$TAG" dist/*.zip \
-              --title "$TAG — 4-Department Ghibli Campus, Smart Staffer & Multi-Platform MCP Plugin" \
+              --title "$TAG — Gemini Company Skill: 2.5D Pixel Cutaway, Low-Usage Swarm Engine & 15-Tool MCP" \
               --notes-file "$NOTES_FILE"
           fi

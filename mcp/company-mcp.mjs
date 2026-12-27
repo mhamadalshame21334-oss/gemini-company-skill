@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Cross-platform Stdio JSON-RPC 2.0 MCP Server (12 tools) for the Company 3D Swarm Campus plugin.
+// Cross-platform Stdio JSON-RPC 2.0 MCP Server (15 tools, v3.0.0) for Gemini Company Skill.
 
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -29,18 +29,18 @@ async function ensureServerRunning() {
   return false;
 }
 async function apiPost(pathname, body = {}) {
-  const res = await fetch(`${BASE_URL}${pathname}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
+  const res = await fetch(`${BASE_URL}${pathname}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
   return res.json();
 }
 async function apiGet(pathname) {
-  return (await fetch(`${BASE_URL}${pathname}`, { signal: AbortSignal.timeout(4000) })).json();
+  return (await fetch(`${BASE_URL}${pathname}`, { signal: AbortSignal.timeout(5000) })).json();
 }
 function send(msg) { process.stdout.write(`${JSON.stringify(msg)}\n`); }
 function toolOk(payload) { return { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] }; }
 function toolErr(message) { return { isError: true, content: [{ type: 'text', text: String(message) }] }; }
 
 async function handleToolCall(name, args = {}) {
-  if (!(await ensureServerRunning())) return toolErr(`Could not start Company 3D Office server at ${BASE_URL}`);
+  if (!(await ensureServerRunning())) return toolErr(`Could not start Company 2.5D Office server at ${BASE_URL}`);
   switch (name) {
     case 'company_open_office':
       if (args.startDemoIfIdle) await apiPost('/api/demo/simulate', { action: 'start' });
@@ -57,7 +57,7 @@ async function handleToolCall(name, args = {}) {
       return toolOk(await apiPost(`/api/agents/${encodeURIComponent(args.agent_id)}/directives/reply`, { directiveId: args.directive_id, reply: args.reply }));
     case 'company_get_office_snapshot': {
       const s = await apiGet('/api/state');
-      return toolOk({ url: PUBLIC_URL, mode: s.mode, stats: s.stats, companies: Object.values(s.companies), agents: Object.values(s.agents).map((a) => ({ id: a.id, name: a.name, companyId: a.companyId, status: a.status, tokens: a.usage?.totalTokens || 0 })) });
+      return toolOk({ url: PUBLIC_URL, mode: s.mode, stats: s.stats, companies: Object.values(s.companies), agents: Object.values(s.agents).map((a) => ({ id: a.id, name: a.name, companyId: a.companyId, status: a.status, personality: a.personality, tokens: a.usage?.totalTokens || 0 })) });
     }
     case 'company_hire_agent':
       return toolOk(await apiPost('/api/agents/hire', args));
@@ -71,6 +71,12 @@ async function handleToolCall(name, args = {}) {
       return toolOk(await apiPost('/api/staffing/recommend', args));
     case 'company_apply_staffing':
       return toolOk(await apiPost('/api/staffing/apply', args));
+    case 'company_scout_project':
+      return toolOk(await apiPost('/api/project/scout', { dir: args.dir || process.cwd(), maxLines: args.maxLines }));
+    case 'company_save_preset':
+      return toolOk(await apiPost('/api/presets/save', args));
+    case 'company_load_preset':
+      return toolOk(await apiPost('/api/presets/load', args));
     default:
       return toolErr(`Unknown tool: ${name}`);
   }
@@ -79,7 +85,7 @@ async function handleToolCall(name, args = {}) {
 async function handleMessage(msg) {
   if (!msg || typeof msg !== 'object') return;
   const { id, method, params } = msg;
-  if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'company-office', version: '2.0.0' } } });
+  if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'company-office', version: '3.0.0' } } });
   if (method === 'notifications/initialized') return;
   if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });
   if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } });

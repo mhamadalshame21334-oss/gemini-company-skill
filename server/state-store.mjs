@@ -177,6 +177,7 @@ export class CompanyStateStore extends EventEmitter {
         screenTitle: screen.screenTitle,
         screenLines: screen.screenLines,
         llmModel: spec.defaultModel,
+        personality: spec.personality || (spec.rolePreset === 'critic' ? 'blunt-critic' : 'pragmatic-builder'),
         voiceTone: spec.voiceTone,
         brief: spec.defaultActivity,
         stepsCount: 4 + idx * 2,
@@ -237,6 +238,7 @@ export class CompanyStateStore extends EventEmitter {
           screenTitle: screen.screenTitle,
           screenLines: screen.screenLines,
           llmModel: m.llmModel,
+          personality: m.personality || (seed.companyId === 'ui-ux-studio' ? 'cozy-mentor' : m.rolePreset === 'game-designer' ? 'socratic-challenger' : 'pragmatic-builder'),
           voiceTone: 'creative, focused, collaborative',
           brief: m.activity,
           stepsCount: 3 + idx,
@@ -538,7 +540,7 @@ export class CompanyStateStore extends EventEmitter {
     return { removed: true, companyId, archivedAgents: members.length };
   }
 
-  hireAgent({ name, title, rolePreset = 'specialist', companyId = 'main-hq', llmModel, brief, forcedId = null } = {}) {
+  hireAgent({ name, title, rolePreset = 'specialist', companyId = 'main-hq', llmModel, personality, brief, forcedId = null } = {}) {
     if (Object.keys(this.state.agents).length >= this.state.maxWorkers) {
       throw new Error(`Campus limit reached (${this.state.maxWorkers} active agents). Fire an agent to free a seat.`);
     }
@@ -556,6 +558,7 @@ export class CompanyStateStore extends EventEmitter {
     while (usedSlots.has(freeSlot) && freeSlot < BUILDING_LOCAL_DESKS.length) freeSlot++;
     const coords = allocateDeskCoords(plot, freeSlot);
     const chosenModel = llmModel || preset.defaultModel;
+    const chosenPersonality = personality || preset.defaultPersonality || 'pragmatic-builder';
     const cleanTitle = String(title || preset.label).slice(0, 44);
     const cleanBrief = String(brief || `Active specialist inside ${co.name}`).slice(0, 180);
     const screen = defaultScreensForRole(rolePreset, cleanTitle);
@@ -586,6 +589,7 @@ export class CompanyStateStore extends EventEmitter {
       screenTitle: screen.screenTitle,
       screenLines: screen.screenLines,
       llmModel: chosenModel,
+      personality: chosenPersonality,
       voiceTone: 'enthusiastic, capable, collaborative',
       brief: cleanBrief,
       stepsCount: 1,
@@ -688,6 +692,43 @@ export class CompanyStateStore extends EventEmitter {
     return { firedCount: fired.length, fired };
   }
 
+  buildPresetFromState({ name, description = '', personalityDefault = 'pragmatic-builder', autonomyGates, customRules } = {}) {
+    return {
+      schema: 'company-dna/v3',
+      version: '3.0.0',
+      name: name || this.state.project?.name || 'Studio Preset',
+      description: description || this.state.project?.mission || '',
+      personalityDefault,
+      autonomyGates: autonomyGates || {
+        confirmDelete: true,
+        confirmInstall: true,
+        confirmRemotePush: true,
+        maxConcurrentBuilders: 3,
+      },
+      departments: Object.values(this.state.companies || {}).map((c) => ({
+        id: c.id,
+        name: c.name,
+        template: c.template || 'custom',
+        purpose: c.purpose || '',
+        enabled: true,
+      })),
+      agents: Object.values(this.state.agents || {}).map((a) => ({
+        id: a.id,
+        name: a.name,
+        title: a.title,
+        rolePreset: a.rolePreset || 'specialist',
+        companyId: a.companyId || 'main-hq',
+        llmModel: a.llmModel || 'Gemini 4 Hydrogen',
+        personality: a.personality || personalityDefault,
+        brief: a.brief || '',
+      })),
+      customRules: Array.isArray(customRules) ? customRules : [
+        'Scout-Once <=45-line Context Pack (zero repo writes).',
+        'Run real build/test commands in Wave 3 QA.',
+      ],
+    };
+  }
+
   applyStaffingPlan(plan = {}) {
     const depts = Array.isArray(plan.departments) ? plan.departments : [];
     const targetAgents = Array.isArray(plan.agents) ? plan.agents : [];
@@ -743,6 +784,7 @@ export class CompanyStateStore extends EventEmitter {
         const ag = this.state.agents[id];
         if (ag.companyId !== targetCoId) this.moveAgent(id, targetCoId);
         if (spec.llmModel) ag.llmModel = spec.llmModel;
+        if (spec.personality) ag.personality = spec.personality;
         if (spec.title) ag.title = String(spec.title).slice(0, 44);
         if (spec.brief) {
           ag.brief = String(spec.brief).slice(0, 180);
@@ -758,6 +800,7 @@ export class CompanyStateStore extends EventEmitter {
           rolePreset: spec.rolePreset || 'specialist',
           companyId: targetCoId,
           llmModel: spec.llmModel,
+          personality: spec.personality,
           brief: spec.brief,
         });
         hired.push(created.id);
@@ -885,6 +928,7 @@ export class CompanyStateStore extends EventEmitter {
       agent.llmModel = String(patch.llmModel).slice(0, 40);
       if (agent.usage) agent.usage.estimatedCostUsd = estimateCostUsd(agent.llmModel, agent.usage);
     }
+    if (patch.personality) agent.personality = String(patch.personality).slice(0, 32);
     if (typeof patch.incrementStep === 'number' && patch.incrementStep > 0) {
       agent.stepsCount += patch.incrementStep;
       this.recordUsage(agent.id, {

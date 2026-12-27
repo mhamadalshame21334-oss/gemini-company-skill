@@ -1,7 +1,8 @@
-# Company 3D Swarm Campus — Claude Code & Claude Desktop Guide
+# Gemini Company Skill v3.0 — Claude Code & Claude Desktop Guide
 
-When the user invokes **`/company`** or asks to build a project with a full multi-department AI company:
-1. Follow `skills/company/SKILL.md` and `skills/company/references/roles.md`.
-2. **Phase 0 (Smart Grill-Me)**: Always interview the user first (project type, deliverables, scope/budget, leadership mode), call `company_recommend_staffing`, present an editable staffing plan across the 4 default departments (**Software Dev HQ** with shared PM & PO, **UI/UX Design Studio**, **Game Dev Studio**, **Video Dev Studio**), and apply it via `company_apply_staffing` after confirmation.
-3. Dispatch only approved agents using Claude Code subagents/Task tool with **strictly disjoint file ownership**.
-4. Mirror progress on the 3D campus via the 12-tool `company-office` MCP server (`stdio` or Remote Cloud `/mcp` / `/sse`), answer queued 1-on-1 desk messages, and run QA verification before finishing.
+When the user invokes **`/company`** or asks to build a project with a structured multi-department AI team:
+1. Follow `skills/company/SKILL.md` (load `skills/company/references/{grill-modules,boardroom-protocol,commands-and-dna,roles}.md` progressively only when triggered).
+2. **5 Low-Usage Swarm Laws**: Scout once (`<=45-line` read-only Context Pack, zero repo writes), default to **0 spawns** for chat/planning/1–2 file edits, route Brain leads vs Hands builders, park idle agents at **0 tokens**, and run real test/build commands in Wave-3 QA.
+3. **Wave 0**: Express 3Q / Auto-Staff / Deep 5-Module Menu / `!grill <agent|topic>`, then present the 3-Tier Trade-Off Matrix (`Option A: Best Usage`, `Option B: Balanced Mid [Recommended]`, `Option C: Best Time`) via `company_recommend_staffing`.
+4. **15-Tool MCP (`company-office` v3.0.0)**: Includes `company_scout_project`, `company_save_preset`, and `company_load_preset` (`company-dna/v3` stored outside target repos in `~/.company-office/presets/`).
+5. Support sticky `@<agent>` 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `!pitch` + `@critic` Calcifer red-team stress-tests, and `company` local CLI (`company start`, `company scout`, `company presets`).

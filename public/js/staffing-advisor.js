@@ -1,4 +1,12 @@
-// Pure isomorphic Smart Grill-Me Staffing Advisor shared by Node server, MCP tools, and browser sandbox.
+// Pure isomorphic Smart Grill-Me Staffing Advisor & 3-Tier Trade-Off Matrix (v3.0)
+// Shared by Node server, MCP tools, and browser sandbox.
+
+export const PERSONALITY_PRESETS = {
+  'cozy-mentor': { id: 'cozy-mentor', label: 'Cozy Mentor', tone: 'warm, calm, step-by-step, encouraging' },
+  'blunt-critic': { id: 'blunt-critic', label: 'Blunt Critic', tone: 'direct, zero-fluff, sharp, edge-case hunter' },
+  'socratic-challenger': { id: 'socratic-challenger', label: 'Socratic Challenger', tone: 'probing, trade-off focused, thoughtful questions' },
+  'pragmatic-builder': { id: 'pragmatic-builder', label: 'Pragmatic Builder', tone: 'crisp, ship-first, minimal prose, proven defaults' },
+};
 
 export const GRILL_QUESTIONS = [
   {
@@ -434,4 +442,84 @@ export function recommendStaffing(rawAnswers = {}) {
     agents: trimmedAgents,
     stories,
   };
+}
+
+export function buildTradeoffOptions(rawAnswers = {}) {
+  const base = rawAnswers && typeof rawAnswers === 'object' ? rawAnswers : {};
+  const projectType = ['software', 'game', 'video', 'design', 'full_launch'].includes(base.projectType)
+    ? base.projectType
+    : 'full_launch';
+
+  const usagePlan = recommendStaffing({
+    ...base,
+    projectType,
+    scope: 'mvp',
+    budget: 'lean',
+    leadership: 'minimal',
+  });
+  const balancedPlan = recommendStaffing({
+    ...base,
+    projectType,
+    scope: base.scope || 'production',
+    budget: base.budget === 'full' ? 'balanced' : (base.budget || 'balanced'),
+    leadership: base.leadership === 'dept_leads' ? 'shared_hq' : (base.leadership || 'shared_hq'),
+  });
+  const timePlan = recommendStaffing({
+    ...base,
+    projectType,
+    scope: 'flagship',
+    budget: 'full',
+    leadership: base.leadership === 'minimal' ? 'shared_hq' : 'dept_leads',
+  });
+
+  const describe = (id, label, recommended, plan, tokMult, timeLabel, goalFit) => {
+    const activeAgents = plan.agents.filter((a) => a.enabled).length;
+    const activeDepts = plan.departments.filter((d) => d.enabled).length;
+    const estUsageTokens = Math.max(2500, Math.round(activeAgents * tokMult));
+    const estUsageUsd = Number(plan.estimatedSprintCostUsd || (activeAgents * 0.5)).toFixed(2);
+    return {
+      id,
+      tier: id,
+      label,
+      recommended,
+      estUsageTokens,
+      estUsageUsd: Number(estUsageUsd),
+      estTimeLabel: timeLabel,
+      goalFit,
+      crewSummary: `${activeAgents} agent(s) across ${activeDepts} dept(s) · ${plan.estimatedCostTier}`,
+      activeAgents,
+      activeDepts,
+      plan,
+    };
+  };
+
+  return [
+    describe(
+      'usage',
+      'Option A: Best Usage',
+      false,
+      usagePlan,
+      3600,
+      '~2-3x slower (seq)',
+      'Lowest token spend — best for tight quotas, prototypes & 1-2 file slices.',
+    ),
+    describe(
+      'balanced',
+      'Option B: Balanced Mid [Recommended]',
+      true,
+      balancedPlan,
+      6200,
+      'Balanced speed',
+      'Best quality-to-usage ratio — Brain leads + bounded Hands + independent QA.',
+    ),
+    describe(
+      'time',
+      'Option C: Best Time',
+      false,
+      timePlan,
+      10500,
+      'Fastest (parallel)',
+      'Maximum parallel velocity across departments — higher token spend.',
+    ),
+  ];
 }

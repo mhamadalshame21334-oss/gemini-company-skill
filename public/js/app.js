@@ -2,12 +2,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { OfficeAudioEngine } from './audio-engine.js';
 import { CharacterManager } from './character-manager.js';
-import { CAMERA_PRESETS, buildOfficeScene } from './scene-builder.js';
+import { CAMERA_PRESETS, ISO_OFFSET, buildOfficeScene } from './scene-builder.js';
 import { createStaticCampusSim } from './static-campus-sim.js';
-import { GRILL_QUESTIONS, recommendStaffing } from './staffing-advisor.js';
+import { GRILL_QUESTIONS, PERSONALITY_PRESETS, buildTradeoffOptions, recommendStaffing } from './staffing-advisor.js';
 
 const relUrl = (u) => String(u || '').replace(/^\//, './');
 let staticSim = null;
+
+const DEPT_ORDER = [
+  { id: 'main-hq', short: 'Software', key: '1' },
+  { id: 'ui-ux-studio', short: 'UI/UX', key: '2' },
+  { id: 'game-dev-studio', short: 'Game', key: '3' },
+  { id: 'video-dev-studio', short: 'Video', key: '4' },
+];
 
 const audio = new OfficeAudioEngine();
 const els = {
@@ -21,17 +28,23 @@ const els = {
   statTokens: document.getElementById('stat-tokens'),
   statCost: document.getElementById('stat-cost'),
   statMetrics: document.getElementById('stat-metrics'),
-  rosterPanel: document.getElementById('roster-panel'),
-  rosterCount: document.getElementById('roster-count'),
-  rosterFilterBar: document.getElementById('roster-filter-bar'),
-  rosterList: document.getElementById('roster-list'),
-  rosterReopen: document.getElementById('roster-reopen'),
+  avatarDock: document.getElementById('avatar-dock'),
+  dockRoomLabel: document.getElementById('dock-room-label'),
+  dockCount: document.getElementById('dock-count'),
+  dockAgents: document.getElementById('dock-agents'),
+  btnDockToggle: document.getElementById('btn-dock-toggle'),
   tickerLatest: document.getElementById('ticker-latest'),
   boardDrawer: document.getElementById('board-drawer'),
   wsIndicator: document.getElementById('ws-indicator'),
-  lightingSelect: document.getElementById('lighting-select'),
-  btnAudio: document.getElementById('btn-audio'),
   btnSprint: document.getElementById('btn-sprint'),
+  btnCmdMenu: document.getElementById('btn-cmd-menu'),
+  cmdMenuModal: document.getElementById('cmd-menu-modal'),
+  cmdPixel: document.getElementById('cmd-pixel'),
+  cmdPixelState: document.getElementById('cmd-pixel-state'),
+  cmdOrbit: document.getElementById('cmd-orbit'),
+  cmdOrbitState: document.getElementById('cmd-orbit-state'),
+  cmdAudio: document.getElementById('cmd-audio'),
+  cmdAudioState: document.getElementById('cmd-audio-state'),
   drawer: document.getElementById('agent-drawer'),
   drawerPortrait: document.getElementById('drawer-portrait'),
   drawerName: document.getElementById('drawer-name'),
@@ -39,6 +52,7 @@ const els = {
   drawerRole: document.getElementById('drawer-role'),
   drawerCompany: document.getElementById('drawer-company'),
   drawerModel: document.getElementById('drawer-model'),
+  drawerPersonality: document.getElementById('drawer-personality'),
   btnFire: document.getElementById('btn-fire-agent'),
   auTokens: document.getElementById('au-tokens'),
   auCost: document.getElementById('au-cost'),
@@ -62,12 +76,12 @@ const els = {
   hireForm: document.getElementById('hire-form'),
   hireCompany: document.getElementById('hire-company'),
   hirePreset: document.getElementById('hire-preset'),
+  hirePersonality: document.getElementById('hire-personality'),
   buildingModal: document.getElementById('building-modal'),
   buildingForm: document.getElementById('building-form'),
   bldgTemplate: document.getElementById('bldg-template'),
   bldgPreview: document.getElementById('bldg-preview'),
   bldgColor: document.getElementById('bldg-color'),
-  btnPixel: document.getElementById('btn-pixel'),
   usageModal: document.getElementById('usage-modal'),
   usageKpis: document.getElementById('usage-kpis'),
   usageCompanies: document.getElementById('usage-companies'),
@@ -87,6 +101,7 @@ const els = {
   stfScope: document.getElementById('stf-scope'),
   stfBudget: document.getElementById('stf-budget'),
   stfLeadership: document.getElementById('stf-leadership'),
+  stafferTradeoffs: document.getElementById('staffer-tradeoffs'),
   stafferSummary: document.getElementById('staffer-summary'),
   stafferDepts: document.getElementById('staffer-depts'),
   stafferAgents: document.getElementById('staffer-agents'),
@@ -100,14 +115,21 @@ const els = {
 
 let snapshot = null;
 let selectedAgentId = null;
-let activeCompanyFilter = 'all';
+let activeCompanyFilter = 'main-hq';
+let dockCollapsed = false;
 let sprintRunning = false;
+let pixelMode = true;
+let orbitUnlocked = false;
+let audioOn = false;
 let fireConfirmId = null;
-let rosterFireConfirmId = null;
+let dockFireConfirmId = null;
 let teamCloseDeptConfirmId = null;
 let teamSelectedIds = new Set();
+let stafferTradeoffs = [];
+let selectedTradeoffId = 'balanced';
 let stafferPlan = null;
 let selectedProjectType = 'full_launch';
+let currentFrustumSize = CAMERA_PRESETS.software_hq.frustumSize;
 let cameraAnim = null;
 let wsSocket = null;
 let rpcSeq = 0;
@@ -115,34 +137,89 @@ let rpcSeq = 0;
 function fmtTok(n = 0) { return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n); }
 function fmtUsd(n = 0) { return `$${Number(n || 0).toFixed(n > 0 && n < 0.01 ? 4 : 2)}`; }
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function personalityLabel(id) { return PERSONALITY_PRESETS[id]?.label || 'Pragmatic Builder'; }
 
+// --- True 2.5D Orthographic Camera (Default: Software HQ room focus) ---
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 210);
-camera.position.set(...CAMERA_PRESETS.campus.pos);
+const initAspect = window.innerWidth / Math.max(1, window.innerHeight);
+const camera = new THREE.OrthographicCamera(
+  (-currentFrustumSize * initAspect) / 2,
+  (currentFrustumSize * initAspect) / 2,
+  currentFrustumSize / 2,
+  -currentFrustumSize / 2,
+  -60,
+  180,
+);
+camera.position.set(...CAMERA_PRESETS.software_hq.pos);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+function updateOrthoCamera(frustumSize = currentFrustumSize) {
+  currentFrustumSize = frustumSize;
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.left = (-frustumSize * aspect) / 2;
+  camera.right = (frustumSize * aspect) / 2;
+  camera.top = frustumSize / 2;
+  camera.bottom = -frustumSize / 2;
+  camera.updateProjectionMatrix();
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 els.container.appendChild(renderer.domElement);
 
+function applyPixelRatio() {
+  renderer.setPixelRatio(pixelMode ? 0.58 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.classList.toggle('pixel-mode', pixelMode);
+  renderCommandMenuState();
+}
+
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
+controls.enableRotate = false;
+controls.enablePan = true;
+controls.enableZoom = true;
+controls.minZoom = 0.45;
+controls.maxZoom = 2.6;
 controls.maxPolarAngle = Math.PI * 0.46;
-controls.minDistance = 5;
-controls.maxDistance = 92;
-controls.target.set(...CAMERA_PRESETS.campus.target);
+controls.target.set(...CAMERA_PRESETS.software_hq.target);
+controls.update();
 controls.addEventListener('start', () => { cameraAnim = null; });
 
 const office = buildOfficeScene(scene);
 const chars = new CharacterManager(scene, office.navGrid, els.nameplates, (id) => selectAgent(id));
 
-function flyCameraTo(pos, target, duration = 0.72) {
-  cameraAnim = { startPos: camera.position.clone(), endPos: new THREE.Vector3(...pos), startTarget: controls.target.clone(), endTarget: new THREE.Vector3(...target), elapsed: 0, duration };
+function flyCameraTo(pos, target, frustumSize = currentFrustumSize, duration = 0.55) {
+  cameraAnim = {
+    startPos: camera.position.clone(),
+    endPos: new THREE.Vector3(...pos),
+    startTarget: controls.target.clone(),
+    endTarget: new THREE.Vector3(...target),
+    startFrustum: currentFrustumSize,
+    endFrustum: frustumSize,
+    startZoom: camera.zoom,
+    elapsed: 0,
+    duration,
+  };
+}
+
+function focusRoom(roomId) {
+  if (roomId !== 'all' && !snapshot?.companies?.[roomId]) {
+    roomId = Object.keys(snapshot?.companies || {})[0] || 'all';
+  }
+  activeCompanyFilter = roomId;
+  if (roomId === 'all') {
+    flyCameraTo(CAMERA_PRESETS.campus.pos, CAMERA_PRESETS.campus.target, CAMERA_PRESETS.campus.frustumSize);
+  } else {
+    const cam = office.getCameraForCompany(roomId, snapshot);
+    flyCameraTo(cam.pos, cam.target, cam.frustumSize || 13.6);
+  }
+  renderTopHud();
+  renderAvatarDock();
 }
 
 function sendRpc(rpc, payload = {}, fallbackHttp = null) {
@@ -155,14 +232,35 @@ function sendRpc(rpc, payload = {}, fallbackHttp = null) {
     return Promise.resolve({ via: 'ws' });
   }
   if (fallbackHttp) {
-    return fetch(fallbackHttp.url, { method: fallbackHttp.method || 'POST', headers: { 'Content-Type': 'application/json' }, body: fallbackHttp.body ? JSON.stringify(fallbackHttp.body) : undefined });
+    return fetch(fallbackHttp.url, {
+      method: fallbackHttp.method || 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: fallbackHttp.body ? JSON.stringify(fallbackHttp.body) : undefined,
+    });
   }
   return Promise.resolve();
 }
 
+function getOrderedRoomTabs() {
+  const companies = snapshot?.companies || {};
+  const tabs = [];
+  for (const d of DEPT_ORDER) {
+    if (companies[d.id]) {
+      tabs.push({ id: d.id, label: d.short, key: d.key, title: companies[d.id].name });
+    }
+  }
+  for (const co of Object.values(companies)) {
+    if (!tabs.some((t) => t.id === co.id)) {
+      tabs.push({ id: co.id, label: co.name.split(' ')[0].slice(0, 10), key: '', title: co.name });
+    }
+  }
+  tabs.push({ id: 'all', label: 'All', key: '5', title: 'All 6 campus plots' });
+  return tabs;
+}
+
 function renderTopHud() {
   if (!snapshot) return;
-  els.projectName.textContent = snapshot.project?.name?.slice(0, 18) || 'Studio Campus';
+  els.projectName.textContent = snapshot.project?.name?.slice(0, 16) || 'Studio HQ';
   els.projectPhase.textContent = snapshot.project?.phase || 'Ready';
   els.modePill.textContent = snapshot.mode === 'live' ? 'LIVE' : 'DEMO';
   els.modePill.className = `mode-pill ${snapshot.mode === 'live' ? 'live' : 'demo'}`;
@@ -170,88 +268,71 @@ function renderTopHud() {
   els.statCost.textContent = fmtUsd(snapshot.stats?.estimatedCostUsd || 0);
   els.statMetrics.textContent = `${snapshot.stats?.workingCount ?? 0} act · ${snapshot.stats?.loungeCount ?? 0} idle · ${snapshot.stats?.totalCompanies ?? 0} bldg`;
   document.body.dataset.lighting = snapshot.lighting || 'day';
-  els.lightingSelect.value = snapshot.lighting || 'day';
 
-  // Dynamic building camera pills
-  const companies = Object.values(snapshot.companies || {});
-  els.buildingPills.innerHTML = `<button class="pill${activeCompanyFilter === 'all' ? ' active' : ''}" data-co="all">🗺 Campus</button>` +
-    companies.map((c) => `<button class="pill${activeCompanyFilter === c.id ? ' active' : ''}" data-co="${esc(c.id)}" title="${esc(c.purpose)}">${esc(c.name.slice(0, 14))}</button>`).join('');
+  const tabs = getOrderedRoomTabs();
+  els.buildingPills.innerHTML = tabs.map((t) => {
+    const kbd = t.key ? `<kbd>${t.key}</kbd>` : '';
+    return `<button type="button" class="pill${activeCompanyFilter === t.id ? ' active' : ''}" data-co="${esc(t.id)}" title="${esc(t.title)}">${kbd}${esc(t.label)}</button>`;
+  }).join('');
   els.buildingPills.querySelectorAll('.pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeCompanyFilter = btn.dataset.co;
-      if (activeCompanyFilter === 'all') flyCameraTo(CAMERA_PRESETS.campus.pos, CAMERA_PRESETS.campus.target);
-      else {
-        const cam = office.getCameraForCompany(activeCompanyFilter, snapshot);
-        flyCameraTo(cam.pos, cam.target);
-      }
-      renderTopHud();
-      renderRoster();
-    });
+    btn.addEventListener('click', () => focusRoom(btn.dataset.co));
   });
+  renderCommandMenuState();
 }
 
-function renderRoster() {
+function renderAvatarDock() {
   if (!snapshot) return;
-  const companies = Object.values(snapshot.companies || {});
   const allAgents = Object.values(snapshot.agents || {});
-  els.rosterCount.textContent = String(allAgents.length);
+  const co = snapshot.companies?.[activeCompanyFilter];
+  const visible = activeCompanyFilter === 'all'
+    ? allAgents
+    : allAgents.filter((a) => a.companyId === activeCompanyFilter);
 
-  els.rosterFilterBar.innerHTML = `<button class="filter-chip${activeCompanyFilter === 'all' ? ' active' : ''}" data-f="all">All (${allAgents.length})</button>` +
-    companies.map((c) => {
-      const cnt = allAgents.filter((a) => a.companyId === c.id).length;
-      return `<button class="filter-chip${activeCompanyFilter === c.id ? ' active' : ''}" data-f="${esc(c.id)}">${esc(c.name.split(' ')[0])} (${cnt})</button>`;
-    }).join('');
-  els.rosterFilterBar.querySelectorAll('.filter-chip').forEach((ch) => {
-    ch.addEventListener('click', () => { activeCompanyFilter = ch.dataset.f; renderTopHud(); renderRoster(); });
-  });
+  els.dockRoomLabel.textContent = activeCompanyFilter === 'all' ? 'All Plots' : (co?.name?.replace(' Development', '') || activeCompanyFilter);
+  els.dockCount.textContent = String(visible.length);
+  els.avatarDock.classList.toggle('collapsed', dockCollapsed);
+  els.btnDockToggle.textContent = dockCollapsed ? '▴' : '▾';
 
-  els.rosterList.innerHTML = '';
-  for (const co of companies) {
-    if (activeCompanyFilter !== 'all' && activeCompanyFilter !== co.id) continue;
-    const members = allAgents.filter((a) => a.companyId === co.id);
-    const lbl = document.createElement('div');
-    lbl.className = 'dept-label';
-    lbl.innerHTML = `<span>${esc(co.name)}</span><span>${members.length}</span>`;
-    els.rosterList.appendChild(lbl);
-    if (!members.length) {
-      const empty = document.createElement('div');
-      empty.className = 'muted';
-      empty.style.cssText = 'font-size:10px;padding:4px 6px;';
-      empty.textContent = 'Empty — click + Hire to deploy agents.';
-      els.rosterList.appendChild(empty);
-    }
-    for (const ag of members) {
-      const card = document.createElement('div');
-      card.className = `roster-card${ag.id === selectedAgentId ? ' selected' : ''}`;
-      const u = ag.usage || {};
-      const unread = ag.unreadCount > 0 && ag.id !== selectedAgentId ? `<span class="unread-badge">${ag.unreadCount}</span>` : '';
-      const isConfirm = rosterFireConfirmId === ag.id;
-      card.innerHTML = `
-        <img class="roster-avatar" src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
-        <div class="roster-info">
-          <div class="roster-top">
-            <span class="roster-name">${esc(ag.name)}</span>
-            <span style="display:flex;align-items:center;gap:4px">${unread}<span class="dot ${ag.status}"></span><button type="button" class="roster-fire-btn${isConfirm ? ' confirm' : ''}" data-fire-id="${esc(ag.id)}" title="Quick-fire ${esc(ag.name)}">${isConfirm ? '✓?' : '🔥'}</button></span>
-          </div>
-          <div class="roster-title">${esc(ag.title)}</div>
-          <div class="roster-usage">⚡ ${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</div>
-        </div>`;
-      const fireBtn = card.querySelector('.roster-fire-btn');
-      fireBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (rosterFireConfirmId !== ag.id) {
-          rosterFireConfirmId = ag.id;
-          renderRoster();
-          return;
-        }
-        rosterFireConfirmId = null;
-        sendRpc('fire_agent', { agentId: ag.id, reason: 'Quick-fired from Campus Roster' });
-        if (selectedAgentId === ag.id) { selectedAgentId = null; els.drawer.classList.add('closed'); }
-        audio.playChime(392, 0.03);
-      });
-      card.addEventListener('click', () => selectAgent(ag.id));
-      els.rosterList.appendChild(card);
-    }
+  els.dockAgents.innerHTML = '';
+  if (!visible.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted mono';
+    empty.style.cssText = 'font-size:10px;padding:4px 6px;';
+    empty.textContent = 'Empty room — open Menu (Ctrl+K) → + Hire Agent.';
+    els.dockAgents.appendChild(empty);
+    return;
+  }
+
+  for (const ag of visible) {
+    const u = ag.usage || {};
+    const unread = ag.unreadCount > 0 && ag.id !== selectedAgentId ? `<span class="unread-badge">${ag.unreadCount}</span>` : '';
+    const isConfirm = dockFireConfirmId === ag.id;
+    const chip = document.createElement('div');
+    chip.className = `dock-chip${ag.id === selectedAgentId ? ' selected' : ''}`;
+    chip.innerHTML = `
+      <img class="dock-avatar" src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
+      <div class="dock-chip-meta">
+        <span class="dock-chip-name"><span class="dot ${esc(ag.status)}"></span>${esc(ag.name)}${unread}</span>
+        <span class="dock-chip-sub">${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</span>
+      </div>
+      <button type="button" class="roster-fire-btn${isConfirm ? ' confirm' : ''}" data-fire-id="${esc(ag.id)}" title="2-click quick-fire ${esc(ag.name)}">${isConfirm ? '✓?' : '🔥'}</button>`;
+    chip.querySelector('.roster-fire-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (dockFireConfirmId !== ag.id) {
+        dockFireConfirmId = ag.id;
+        renderAvatarDock();
+        return;
+      }
+      dockFireConfirmId = null;
+      sendRpc('fire_agent', { agentId: ag.id, reason: 'Quick-fired from Avatar Dock' });
+      if (selectedAgentId === ag.id) {
+        selectedAgentId = null;
+        els.drawer.classList.add('closed');
+      }
+      audio.playChime(392, 0.03);
+    });
+    chip.addEventListener('click', () => selectAgent(ag.id));
+    els.dockAgents.appendChild(chip);
   }
 }
 
@@ -262,12 +343,28 @@ function renderBoardTicker() {
   els.boardDrawer.innerHTML = msgs.slice(0, 16).map((m) => `<div class="board-item"><span class="board-from">@${esc(m.from)}</span><span>${esc(m.text)}</span></div>`).join('');
 }
 
+function renderCommandMenuState() {
+  if (!els.cmdPixelState) return;
+  const mood = snapshot?.lighting || document.body.dataset.lighting || 'day';
+  els.cmdMenuModal.querySelectorAll('[data-mood]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mood === mood);
+  });
+  els.cmdPixel.classList.toggle('active', pixelMode);
+  els.cmdPixelState.textContent = pixelMode ? 'ON — Crisp NearestFilter' : 'OFF — Smooth High-DPI';
+  els.cmdOrbit.classList.toggle('active', orbitUnlocked);
+  els.cmdOrbitState.textContent = orbitUnlocked ? 'Unlocked — Drag to rotate' : 'Locked to 2.5D Iso';
+  els.cmdAudio.classList.toggle('active', audioOn);
+  els.cmdAudioState.textContent = audioOn ? 'Active chimes' : 'Muted';
+  const sp = els.cmdAudio.querySelector('span');
+  if (sp) sp.textContent = audioOn ? '🔊 Audio FX' : '🔇 Audio FX';
+}
+
 function renderChat(agentId) {
   const msgs = snapshot?.directChats?.[agentId] || [];
   els.chatMessages.innerHTML = msgs.map((m) => {
-    const tag = m.deliveryStatus === 'replied' ? '✅ Swarm Agent' : m.deliveryStatus === 'picked_up' ? '🔵 Picked Up' : m.deliveryStatus === 'queued' ? '📨 Queued for Swarm' : '⚡ Instant Telemetry';
-    const html = esc(m.text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code class="mono">$1</code>');
-    return `<div class="chat-msg ${m.sender}"><div>${html}</div><div class="chat-meta"><span class="delivery-tag ${m.deliveryStatus || 'instant'}">${tag}</span><span>${new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div></div>`;
+    const tag = m.deliveryStatus === 'replied' ? '✅ Swarm' : m.deliveryStatus === 'picked_up' ? '🔵 Picked Up' : m.deliveryStatus === 'queued' ? '📨 Queued' : '⚡ Instant';
+    const html = esc(m.text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code class="mono">$1</code>').replace(/\n/g, '<br/>');
+    return `<div class="chat-msg ${m.sender}"><div>${html}</div><div class="chat-meta"><span class="delivery-tag">${tag}</span><span>${new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div></div>`;
   }).join('');
   els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
 }
@@ -288,7 +385,8 @@ function renderSelectedDrawer() {
   els.drawerRole.textContent = `${ag.title} • ${ag.department}`;
   els.drawerCompany.textContent = co?.name || ag.companyId;
   els.drawerModel.textContent = ag.llmModel || 'Gemini 4';
-  els.btnFire.textContent = fireConfirmId === ag.id ? 'Confirm Fire?' : '🔥 Fire';
+  els.drawerPersonality.textContent = personalityLabel(ag.personality);
+  els.btnFire.textContent = fireConfirmId === ag.id ? 'Confirm?' : '🔥 Fire';
   els.btnFire.classList.toggle('confirm', fireConfirmId === ag.id);
   els.auTokens.textContent = fmtTok(u.totalTokens || 0);
   els.auCost.textContent = fmtUsd(u.estimatedCostUsd || 0);
@@ -307,7 +405,7 @@ function renderSelectedDrawer() {
   const stories = (snapshot.plan?.stories || []).filter((s) => s.owner === ag.id);
   els.drawerStories.innerHTML = stories.length
     ? stories.map((s) => `<div class="story-card"><strong>${esc(s.id)} — ${esc(s.title)}</strong>${s.acceptance?.length ? `<ul>${s.acceptance.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</div>`).join('')
-    : '<div class="muted" style="font-size:10.5px">No story cards assigned yet.</div>';
+    : '<div class="muted" style="font-size:10px">No story cards assigned yet.</div>';
   els.drawerEvents.innerHTML = (ag.recentEvents || []).slice(0, 8).map((e) => `<div class="event-item">${esc(e.text)}</div>`).join('');
 }
 
@@ -337,22 +435,16 @@ function populateModals() {
 async function openUsageModal() {
   els.usageModal.classList.remove('hidden');
   let report;
-  if (staticSim) {
-    report = staticSim.getUsageReport();
-  } else {
-    try {
-      const res = await fetch('./api/usage');
-      report = await res.json();
-    } catch {
-      return;
-    }
+  if (staticSim) report = staticSim.getUsageReport();
+  else {
+    try { report = await (await fetch('./api/usage')).json(); } catch { return; }
   }
   const t = report.totals || {};
   els.usageKpis.innerHTML = `
     <div class="kpi-card"><div class="k-lbl">Campus Tokens</div><div class="k-val">${fmtTok(t.totalTokens)}</div></div>
     <div class="kpi-card"><div class="k-lbl">Est. Spend (USD)</div><div class="k-val">${fmtUsd(t.estimatedCostUsd)}</div></div>
     <div class="kpi-card"><div class="k-lbl">Tool Calls</div><div class="k-val">${t.toolCalls || 0}</div></div>
-    <div class="kpi-card"><div class="k-lbl">0-Token Idle Time</div><div class="k-val">${t.idleZeroTokenSeconds || 0}s</div></div>`;
+    <div class="kpi-card"><div class="k-lbl">0-Token Idle</div><div class="k-val">${t.idleZeroTokenSeconds || 0}s</div></div>`;
   const maxTok = Math.max(1, ...(report.companies || []).map((c) => c.totalTokens));
   els.usageCompanies.innerHTML = (report.companies || []).map((c) => `
     <div class="bar-row">
@@ -383,20 +475,29 @@ function selectAgent(agentId) {
   snapshot.agents[agentId].unreadCount = 0;
   sendRpc('clear_unread', { agentId });
   const pos = chars.getActorPosition(agentId);
-  if (pos) flyCameraTo([pos.x + 3.8, pos.y + 4.2, pos.z + 5.8], [pos.x + 0.5, 1.1, pos.z]);
-  renderRoster();
+  if (pos) {
+    flyCameraTo(
+      [pos.x + ISO_OFFSET[0], pos.y + ISO_OFFSET[1], pos.z + ISO_OFFSET[2]],
+      [pos.x, 0.9, pos.z],
+      Math.min(currentFrustumSize, 12.2),
+    );
+  }
+  renderAvatarDock();
   renderSelectedDrawer();
 }
 
 function applySnapshot(nextSnap) {
   snapshot = nextSnap;
+  if (activeCompanyFilter !== 'all' && !snapshot.companies?.[activeCompanyFilter]) {
+    activeCompanyFilter = Object.keys(snapshot.companies || {})[0] || 'all';
+  }
   office.syncCompanies(snapshot);
   office.setLightingMood(snapshot.lighting || 'day');
   office.refreshWhiteboard(snapshot);
   chars.syncAgents(snapshot);
   populateModals();
   renderTopHud();
-  renderRoster();
+  renderAvatarDock();
   renderBoardTicker();
   renderSelectedDrawer();
 }
@@ -412,8 +513,11 @@ function handleEvent(env) {
   else if (type === 'lighting:change') { snapshot.lighting = payload.lighting; office.setLightingMood(payload.lighting); }
   else if (type === 'plan:sync') { snapshot.project = payload.project; snapshot.plan = payload.plan; snapshot.serverHealth = payload.serverHealth; office.refreshWhiteboard(snapshot); }
   else if (type === 'company:created') { snapshot.companies[payload.company.id] = payload.company; office.syncCompanies(snapshot); populateModals(); }
-  else if (type === 'company:removed') { delete snapshot.companies[payload.companyId]; office.syncCompanies(snapshot); populateModals(); }
-  else if (type === 'agent:update' || type === 'agent:spawn') {
+  else if (type === 'company:removed') {
+    delete snapshot.companies[payload.companyId];
+    if (activeCompanyFilter === payload.companyId) activeCompanyFilter = Object.keys(snapshot.companies)[0] || 'all';
+    office.syncCompanies(snapshot); populateModals();
+  } else if (type === 'agent:update' || type === 'agent:spawn') {
     snapshot.agents[payload.agent.id] = payload.agent;
     if (payload.serverHealth) snapshot.serverHealth = payload.serverHealth;
     office.syncCompanies(snapshot);
@@ -433,13 +537,13 @@ function handleEvent(env) {
     if (payload.totals) { snapshot.stats.totalTokens = payload.totals.totalTokens; snapshot.stats.estimatedCostUsd = payload.totals.estimatedCostUsd; }
   } else if (type === 'agent:handoff') { chars.triggerHandoff(payload.from, payload.to, payload.text); audio.playChime(784, 0.025); }
   else if (type === 'agent:wave') chars.triggerWave(payload.agentId);
-  else if (type === 'board:post') { snapshot.boardMessages.unshift(payload.message); }
+  else if (type === 'board:post') snapshot.boardMessages.unshift(payload.message);
   else if (type === 'chat:message') { if (!snapshot.directChats[payload.agentId]) snapshot.directChats[payload.agentId] = []; snapshot.directChats[payload.agentId].push(payload.message); }
   else if (type === 'directive:polled') { for (const d of payload.directives || []) { const m = (snapshot.directChats[d.agentId] || []).find((i) => i.directiveId === d.id); if (m) m.deliveryStatus = 'picked_up'; } }
   else if (type === 'directive:replied') { const m = (snapshot.directChats[payload.agentId] || []).find((i) => i.directiveId === payload.directiveId && i.sender === 'user'); if (m) m.deliveryStatus = 'replied'; }
 
   renderTopHud();
-  renderRoster();
+  renderAvatarDock();
   renderBoardTicker();
   renderSelectedDrawer();
   if (els.teamModal && !els.teamModal.classList.contains('hidden')) renderTeamModal();
@@ -454,7 +558,7 @@ function connectWebSocket() {
   ws.addEventListener('close', () => { if (wsSocket === ws) wsSocket = null; els.wsIndicator.className = 'ws-dot offline'; setTimeout(connectWebSocket, 1800); });
 }
 
-// --- Modal 5: Manage Team & Departments (Bulk Fire, Move, Close Dept) ---
+// --- Team Manager Modal ---
 function updateBulkFireBtn() {
   const n = teamSelectedIds.size;
   els.teamSelectedCount.textContent = `${n} agent(s) selected`;
@@ -498,34 +602,27 @@ function renderTeamModal() {
     const closeBtn = card.querySelector('[data-close-dept]');
     if (closeBtn) {
       closeBtn.addEventListener('click', () => {
-        if (teamCloseDeptConfirmId !== co.id) {
-          teamCloseDeptConfirmId = co.id;
-          renderTeamModal();
-          return;
-        }
+        if (teamCloseDeptConfirmId !== co.id) { teamCloseDeptConfirmId = co.id; renderTeamModal(); return; }
         teamCloseDeptConfirmId = null;
         sendRpc('delete_company', { companyId: co.id });
-        if (activeCompanyFilter === co.id) activeCompanyFilter = 'all';
         audio.playChime(360, 0.04);
       });
     }
 
     const body = card.querySelector('.team-dept-body');
-    if (!members.length) {
-      body.innerHTML = '<div class="muted" style="padding:8px 10px;font-size:10.5px;">No active agents in this department.</div>';
-    }
+    if (!members.length) body.innerHTML = '<div class="muted" style="padding:8px 10px;font-size:10px;">No active agents in this department.</div>';
     for (const ag of members) {
       const row = document.createElement('div');
       row.className = 'team-agent-row';
       const u = ag.usage || {};
       const moveOpts = companies.map((c) => `<option value="${esc(c.id)}"${c.id === ag.companyId ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
-      const isFireConfirm = rosterFireConfirmId === ag.id;
+      const isFireConfirm = dockFireConfirmId === ag.id;
       row.innerHTML = `
         <input type="checkbox" class="team-chk" data-id="${esc(ag.id)}" ${teamSelectedIds.has(ag.id) ? 'checked' : ''} />
         <img src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
         <div class="team-agent-info">
-          <strong>${esc(ag.name)}</strong> <span style="display:inline;color:var(--ink-muted);font-size:10px;">· ${esc(ag.title)}</span>
-          <span>${esc(ag.llmModel)} · ⚡ ${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</span>
+          <strong>${esc(ag.name)}</strong> <span style="display:inline;color:var(--ink-muted);font-size:9.5px;">· ${esc(ag.title)}</span>
+          <span>${esc(ag.llmModel)} · ${esc(personalityLabel(ag.personality))} · ⚡ ${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</span>
         </div>
         <select class="team-move-select" title="Move to another building">${moveOpts}</select>
         <button type="button" class="roster-fire-btn${isFireConfirm ? ' confirm' : ''}">${isFireConfirm ? 'Confirm?' : '🔥 Fire'}</button>`;
@@ -539,12 +636,8 @@ function renderTeamModal() {
         audio.playChime(659, 0.03);
       });
       row.querySelector('.roster-fire-btn').addEventListener('click', () => {
-        if (rosterFireConfirmId !== ag.id) {
-          rosterFireConfirmId = ag.id;
-          renderTeamModal();
-          return;
-        }
-        rosterFireConfirmId = null;
+        if (dockFireConfirmId !== ag.id) { dockFireConfirmId = ag.id; renderTeamModal(); return; }
+        dockFireConfirmId = null;
         sendRpc('fire_agent', { agentId: ag.id, reason: 'Dismissed from Team Manager' });
         audio.playChime(392, 0.03);
       });
@@ -561,7 +654,7 @@ function renderTeamModal() {
     : '<div class="muted">No dismissed agents yet.</div>';
 }
 
-// --- Modal 6: Smart Staffer Grill-Me Wizard ---
+// --- Smart Staffer Wizard & 3-Tier Trade-Off Matrix ---
 function initStafferWizard() {
   const typeQ = GRILL_QUESTIONS.find((q) => q.id === 'projectType');
   const delivQ = GRILL_QUESTIONS.find((q) => q.id === 'deliverables');
@@ -581,10 +674,30 @@ function initStafferWizard() {
 
 function renderStafferReview() {
   if (!stafferPlan) return;
+  els.stafferTradeoffs.innerHTML = stafferTradeoffs.map((opt) => `
+    <button type="button" class="tradeoff-card${opt.id === selectedTradeoffId ? ' active' : ''}" data-tier-id="${esc(opt.id)}">
+      <div class="tradeoff-card-head">
+        <span>${esc(opt.label)}</span>
+        ${opt.recommended ? '<span class="rec-badge">REC</span>' : ''}
+      </div>
+      <div class="tradeoff-metrics">${fmtTok(opt.estUsageTokens)} · ${fmtUsd(opt.estUsageUsd)} · ${esc(opt.estTimeLabel)}</div>
+      <small>${esc(opt.crewSummary)}</small>
+      <small>${esc(opt.goalFit)}</small>
+    </button>`).join('');
+  els.stafferTradeoffs.querySelectorAll('.tradeoff-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const chosen = stafferTradeoffs.find((o) => o.id === btn.dataset.tierId);
+      if (!chosen) return;
+      selectedTradeoffId = chosen.id;
+      stafferPlan = structuredClone(chosen.plan);
+      renderStafferReview();
+    });
+  });
+
   const activeDepts = stafferPlan.departments.filter((d) => d.enabled).length;
   const activeAgents = stafferPlan.agents.filter((a) => a.enabled).length;
   els.stafferSummary.innerHTML = `
-    <strong>${esc(stafferPlan.projectName)}</strong> — ${activeAgents} active agent(s) across ${activeDepts} department(s) · <strong>${esc(stafferPlan.estimatedCostTier)}</strong>
+    <strong>${esc(stafferPlan.projectName)}</strong> — ${activeAgents} agent(s) across ${activeDepts} dept(s) · <strong>${esc(stafferPlan.estimatedCostTier)}</strong>
     <ul>${(stafferPlan.rationale || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`;
 
   els.stafferDepts.innerHTML = stafferPlan.departments.map((d, idx) => `
@@ -616,70 +729,75 @@ function renderStafferReview() {
       </div>`;
   }).join('');
   els.stafferAgents.querySelectorAll('[data-ag-idx]').forEach((chk) => {
-    chk.addEventListener('change', (e) => {
-      stafferPlan.agents[Number(e.target.dataset.agIdx)].enabled = e.target.checked;
-      renderStafferReview();
-    });
+    chk.addEventListener('change', (e) => { stafferPlan.agents[Number(e.target.dataset.agIdx)].enabled = e.target.checked; renderStafferReview(); });
   });
   els.stafferAgents.querySelectorAll('[data-ag-model]').forEach((sel) => {
-    sel.addEventListener('change', (e) => {
-      stafferPlan.agents[Number(e.target.dataset.agModel)].llmModel = e.target.value;
-    });
+    sel.addEventListener('change', (e) => { stafferPlan.agents[Number(e.target.dataset.agModel)].llmModel = e.target.value; });
   });
-
   els.stafferStories.innerHTML = (stafferPlan.stories || []).map((s) => `<div class="story-card"><strong>${esc(s.id)} — ${esc(s.title)}</strong> <span class="muted">(@${esc(s.owner)})</span></div>`).join('');
 }
 
-// --- Modal 7: Download Plugin & Connect AI Platforms ---
+// --- Download Plugin & Gemini / AI Setup Modal ---
 const PLATFORM_SNIPPETS = {
+  gemini: `# 1. Install Gemini CLI extension + /company command + local 'company' CLI:
+git clone https://github.com/mhamadalshame21334-oss/gemini-company-skill.git
+cd gemini-company-skill
+./install.sh --platform gemini
+# (Windows PowerShell: .\\install.ps1 -Platform gemini)
+
+# 2. Run from ANY local project folder (zero files written to your repo):
+company scout            # Read-only <=45-line Context Pack
+company start            # Launch 2.5D Pixel Campus linked to this project
+company presets list     # View saved company-dna/v3 presets
+
+# 3. Gemini CLI slash command:
+/company Build a cozy SaaS dashboard with low token usage
+
+# 4. Gemini Web Gems / Google AI Studio:
+# Paste platforms/gemini-gem.md into your Gem System Instructions!`,
   antigravity: `# macOS / Linux (Node.js 20+):
-git clone https://github.com/mhamadalshame21334-oss/company-swarm-plugin.git
-cd company-swarm-plugin
+git clone https://github.com/mhamadalshame21334-oss/gemini-company-skill.git
+cd gemini-company-skill
 ./install.sh --platform antigravity
 
 # Windows (PowerShell):
-git clone https://github.com/mhamadalshame21334-oss/company-swarm-plugin.git
-cd company-swarm-plugin
 .\\install.ps1 -Platform antigravity
 
-# Then in any Antigravity chat run:
+# Start in chat:
 /company Build a cozy 3D indie game with launch trailer`,
-  'claude-code': `# Install skill, plugin & MCP into Claude Code:
+  'claude-code': `# Install v3.0 skill, 15-tool MCP & 'company' CLI for Claude Code:
 ./install.sh --platform claude
-# (or Windows: .\\install.ps1 -Platform claude)
+# (Windows: .\\install.ps1 -Platform claude)
 
-# Or add the plugin repo directly inside Claude Code:
-/plugin marketplace add https://github.com/mhamadalshame21334-oss/company-swarm-plugin
-# Then invoke /company in any project!`,
+# Run /company inside any project folder.`,
   'claude-desktop': `{
   "mcpServers": {
     "company-office": {
       "command": "node",
-      "args": ["/ABS/PATH/TO/company-swarm-plugin/mcp/company-mcp.mjs"]
+      "args": ["/ABS/PATH/TO/gemini-company-skill/mcp/company-mcp.mjs"]
     }
   }
 }
 // macOS: ~/Library/Application Support/Claude/claude_desktop_config.json
 // Windows: %APPDATA%\\Claude\\claude_desktop_config.json
 // Linux: ~/.config/Claude/claude_desktop_config.json`,
-  cursor: `# One-line install for Cursor & Windsurf rules + MCP:
+  cursor: `# Install rules, MCP & 'company' CLI for Cursor & Windsurf:
 ./install.sh --platform cursor
 ./install.sh --platform windsurf
 
-# Or copy into your project repo:
+# Files synced:
 .cursor/rules/company.mdc
-.windsurf/rules/company.md
-platforms/cursor-mcp.json -> ~/.cursor/mcp.json`,
-  codex: `# Install /company universal skill for OpenAI Codex:
+.windsurf/rules/company.md`,
+  codex: `# Install /company v3.0 universal skill for OpenAI Codex:
 ./install.sh --platform codex
 
-# Or drop root AGENTS.md + skills/company/SKILL.md
-# into any ChatGPT Project, Codex repo, or custom GPT!`,
+# Or drop AGENTS.md + skills/company/SKILL.md + references/
+# into any ChatGPT Project or Codex repo!`,
   'remote-mcp': `# Deploy server/office-server.mjs (Render, Railway, Fly, Docker):
-docker build -t company-office .
-docker run -p 8080:8080 -e COMPANY_MCP_TOKEN="YOUR_SECRET" company-office
+docker build -t gemini-company-office .
+docker run -p 8080:8080 -e COMPANY_MCP_TOKEN="YOUR_SECRET" gemini-company-office
 
-# Streamable HTTP MCP Endpoint (12 tools):
+# Streamable HTTP MCP Endpoint (15 tools):
 POST https://YOUR-DOMAIN/mcp
 Authorization: Bearer YOUR_SECRET
 
@@ -690,18 +808,18 @@ GET https://YOUR-DOMAIN/sse?token=YOUR_SECRET`,
 async function openDownloadModal() {
   els.downloadModal.classList.remove('hidden');
   try {
-    const res = await fetch('./downloads/company-swarm-plugin-v2.0.0.zip', { method: 'HEAD' });
+    const res = await fetch('./downloads/company-swarm-plugin-v3.0.0.zip', { method: 'HEAD' });
     if (res.ok && res.headers.get('content-type')?.includes('zip')) {
-      els.dlFullLink.href = './downloads/company-swarm-plugin-v2.0.0.zip';
+      els.dlFullLink.href = './downloads/company-swarm-plugin-v3.0.0.zip';
       els.dlFullLink.removeAttribute('target');
       els.dlFullLink.setAttribute('download', '');
     }
   } catch {}
-  const activeTab = els.platformTabs.querySelector('.plat-tab.active')?.dataset.plat || 'antigravity';
-  els.platformSnippet.textContent = PLATFORM_SNIPPETS[activeTab] || PLATFORM_SNIPPETS.antigravity;
+  const activeTab = els.platformTabs.querySelector('.plat-tab.active')?.dataset.plat || 'gemini';
+  els.platformSnippet.textContent = PLATFORM_SNIPPETS[activeTab] || PLATFORM_SNIPPETS.gemini;
 }
 
-// 3D Raycasting for Agents, Company Signboards, War Room Whiteboard & Empty Plot Signposts
+// --- 3D Raycasting ---
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
@@ -717,40 +835,82 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const d = hits[0].object.userData;
   if (d.interactiveType === 'agent') selectAgent(d.agentId);
   else if (d.interactiveType === 'whiteboard') { renderKanbanModal(); els.planModal.classList.remove('hidden'); }
-  else if (d.interactiveType === 'empty_plot') { els.buildingModal.classList.remove('hidden'); }
-  else if (d.interactiveType === 'company') {
-    activeCompanyFilter = d.companyId;
-    const cam = office.getCameraForCompany(d.companyId, snapshot);
-    flyCameraTo(cam.pos, cam.target);
-    renderTopHud(); renderRoster();
-  }
+  else if (d.interactiveType === 'empty_plot') { populateModals(); els.buildingModal.classList.remove('hidden'); }
+  else if (d.interactiveType === 'company') focusRoom(d.companyId);
 });
 
-// UI Wiring
-els.lightingSelect.addEventListener('change', (e) => {
-  office.setLightingMood(e.target.value);
-  document.body.dataset.lighting = e.target.value;
-  sendRpc('lighting', { lighting: e.target.value });
-});
-els.btnAudio.addEventListener('click', () => {
-  const on = audio.toggle(); els.btnAudio.textContent = on ? '🔊' : '🔇'; els.btnAudio.setAttribute('aria-pressed', String(on));
-});
-document.getElementById('btn-plan').addEventListener('click', () => { renderKanbanModal(); els.planModal.classList.remove('hidden'); });
+// --- UI & Command Menu Wiring ---
+function openCmdMenu() { renderCommandMenuState(); els.cmdMenuModal.classList.remove('hidden'); }
+els.btnCmdMenu.addEventListener('click', openCmdMenu);
+els.btnDockToggle.addEventListener('click', () => { dockCollapsed = !dockCollapsed; renderAvatarDock(); });
+document.getElementById('btn-board-expand').addEventListener('click', () => { els.boardDrawer.classList.toggle('hidden'); });
+document.getElementById('btn-usage').addEventListener('click', openUsageModal);
 document.getElementById('btn-staffer').addEventListener('click', () => {
   initStafferWizard();
   els.stafferForm.classList.remove('hidden');
   els.stafferReview.classList.add('hidden');
   els.stafferModal.classList.remove('hidden');
 });
-document.getElementById('btn-team').addEventListener('click', () => {
+
+els.btnSprint.addEventListener('click', () => {
+  sprintRunning = !sprintRunning;
+  els.btnSprint.textContent = sprintRunning ? '⏸' : '▶';
+  els.btnSprint.classList.toggle('running', sprintRunning);
+  sendRpc('demo', { action: sprintRunning ? 'start' : 'stop', intervalMs: 6500 });
+});
+
+document.getElementById('cmd-team').addEventListener('click', () => {
+  els.cmdMenuModal.classList.add('hidden');
   teamCloseDeptConfirmId = null;
   renderTeamModal();
   els.teamModal.classList.remove('hidden');
 });
-document.getElementById('btn-download').addEventListener('click', openDownloadModal);
-document.getElementById('btn-hire').addEventListener('click', () => { populateModals(); els.hireModal.classList.remove('hidden'); });
-document.getElementById('btn-building').addEventListener('click', () => { populateModals(); els.buildingModal.classList.remove('hidden'); });
-document.getElementById('btn-usage').addEventListener('click', openUsageModal);
+document.getElementById('cmd-hire').addEventListener('click', () => {
+  els.cmdMenuModal.classList.add('hidden');
+  populateModals();
+  els.hireModal.classList.remove('hidden');
+});
+document.getElementById('cmd-building').addEventListener('click', () => {
+  els.cmdMenuModal.classList.add('hidden');
+  populateModals();
+  els.buildingModal.classList.remove('hidden');
+});
+document.getElementById('cmd-plan').addEventListener('click', () => {
+  els.cmdMenuModal.classList.add('hidden');
+  renderKanbanModal();
+  els.planModal.classList.remove('hidden');
+});
+document.getElementById('cmd-download').addEventListener('click', () => {
+  els.cmdMenuModal.classList.add('hidden');
+  openDownloadModal();
+});
+document.getElementById('cmd-reset').addEventListener('click', () => {
+  els.cmdMenuModal.classList.add('hidden');
+  sprintRunning = false;
+  els.btnSprint.textContent = '▶';
+  els.btnSprint.classList.remove('running');
+  sendRpc('demo', { action: 'reset' });
+});
+els.cmdMenuModal.querySelectorAll('[data-mood]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mood = btn.dataset.mood;
+    office.setLightingMood(mood);
+    document.body.dataset.lighting = mood;
+    sendRpc('lighting', { lighting: mood });
+    renderCommandMenuState();
+  });
+});
+els.cmdPixel.addEventListener('click', () => { pixelMode = !pixelMode; applyPixelRatio(); });
+els.cmdOrbit.addEventListener('click', () => {
+  orbitUnlocked = !orbitUnlocked;
+  controls.enableRotate = orbitUnlocked;
+  if (!orbitUnlocked) focusRoom(activeCompanyFilter);
+  renderCommandMenuState();
+});
+els.cmdAudio.addEventListener('click', () => {
+  audioOn = audio.toggle();
+  renderCommandMenuState();
+});
 
 els.btnBulkFire.addEventListener('click', () => {
   if (!teamSelectedIds.size) return;
@@ -763,14 +923,18 @@ els.btnBulkFire.addEventListener('click', () => {
 els.stafferForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const deliverables = [...document.querySelectorAll('input[name="stf-deliv"]:checked')].map((el) => el.value);
-  stafferPlan = recommendStaffing({
+  const answers = {
     goal: els.stfGoal.value.trim(),
     projectType: selectedProjectType,
     deliverables,
     scope: els.stfScope.value,
     budget: els.stfBudget.value,
     leadership: els.stfLeadership.value,
-  });
+  };
+  stafferTradeoffs = buildTradeoffOptions(answers);
+  const rec = stafferTradeoffs.find((o) => o.recommended) || stafferTradeoffs[0];
+  selectedTradeoffId = rec.id;
+  stafferPlan = structuredClone(rec.plan || recommendStaffing(answers));
   els.stafferForm.classList.add('hidden');
   els.stafferReview.classList.remove('hidden');
   renderStafferReview();
@@ -783,7 +947,7 @@ document.getElementById('btn-staffer-apply').addEventListener('click', () => {
   if (!stafferPlan) return;
   sendRpc('apply_staffing', { payload: stafferPlan });
   els.stafferModal.classList.add('hidden');
-  flyCameraTo(CAMERA_PRESETS.campus.pos, CAMERA_PRESETS.campus.target);
+  focusRoom('main-hq');
   audio.playChime(784, 0.05);
 });
 
@@ -806,15 +970,6 @@ document.querySelectorAll('.modal-backdrop').forEach((m) => {
   m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); });
 });
 
-let pixelMode = false;
-function applyPixelRatio() {
-  renderer.setPixelRatio(pixelMode ? 0.48 : Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  document.body.classList.toggle('pixel-mode', pixelMode);
-  els.btnPixel?.classList.toggle('active', pixelMode);
-}
-els.btnPixel?.addEventListener('click', () => { pixelMode = !pixelMode; applyPixelRatio(); });
-
 els.bldgTemplate.addEventListener('change', () => {
   const tpl = snapshot?.companyTemplates?.[els.bldgTemplate.value];
   if (tpl) {
@@ -831,6 +986,7 @@ els.hireForm.addEventListener('submit', (e) => {
       name: document.getElementById('hire-name').value.trim(),
       companyId: els.hireCompany.value,
       rolePreset: els.hirePreset.value,
+      personality: els.hirePersonality.value,
       title: document.getElementById('hire-title').value.trim(),
       llmModel: document.getElementById('hire-model').value,
       brief: document.getElementById('hire-brief').value.trim(),
@@ -854,35 +1010,28 @@ els.buildingForm.addEventListener('submit', (e) => {
   });
   els.buildingForm.reset();
   els.buildingModal.classList.add('hidden');
-  flyCameraTo(CAMERA_PRESETS.campus.pos, CAMERA_PRESETS.campus.target);
+  focusRoom('all');
   audio.playChime(659, 0.05);
 });
 
 els.btnFire.addEventListener('click', () => {
   if (!selectedAgentId) return;
-  if (fireConfirmId !== selectedAgentId) {
-    fireConfirmId = selectedAgentId;
-    renderSelectedDrawer();
-    return;
-  }
+  if (fireConfirmId !== selectedAgentId) { fireConfirmId = selectedAgentId; renderSelectedDrawer(); return; }
   const id = selectedAgentId;
   fireConfirmId = null;
-  sendRpc('fire_agent', { agentId: id, reason: 'Dismissed from Campus UI' });
+  sendRpc('fire_agent', { agentId: id, reason: 'Dismissed from Inspector Card' });
   els.drawer.classList.add('closed');
   audio.playChime(392, 0.03);
 });
 
-els.btnSprint.addEventListener('click', () => {
-  sprintRunning = !sprintRunning;
-  els.btnSprint.textContent = sprintRunning ? '⏸ Pause' : '▶ Sprint';
-  els.btnSprint.classList.toggle('running', sprintRunning);
-  sendRpc('demo', { action: sprintRunning ? 'start' : 'stop', intervalMs: 6500 });
+document.getElementById('btn-close-drawer').addEventListener('click', () => {
+  selectedAgentId = null;
+  fireConfirmId = null;
+  chars.setSelected(null);
+  els.drawer.classList.add('closed');
+  renderAvatarDock();
+  focusRoom(activeCompanyFilter);
 });
-
-document.getElementById('btn-toggle-roster').addEventListener('click', () => { els.rosterPanel.classList.add('collapsed'); els.rosterReopen.classList.remove('hidden'); });
-els.rosterReopen.addEventListener('click', () => { els.rosterPanel.classList.remove('collapsed'); els.rosterReopen.classList.add('hidden'); });
-document.getElementById('btn-board-expand').addEventListener('click', (e) => { const hidden = els.boardDrawer.classList.toggle('hidden'); e.target.textContent = hidden ? 'Feed ▴' : 'Feed ▾'; });
-document.getElementById('btn-close-drawer').addEventListener('click', () => { selectedAgentId = null; fireConfirmId = null; chars.setSelected(null); els.drawer.classList.add('closed'); renderRoster(); flyCameraTo(CAMERA_PRESETS.campus.pos, CAMERA_PRESETS.campus.target); });
 
 document.querySelectorAll('.drawer-tabs .tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -923,7 +1072,39 @@ document.querySelectorAll('[data-agent-action]').forEach((btn) => {
   });
 });
 
-window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+// Keyboard shortcuts: 1-5 Room tabs, Ctrl/Cmd+K Command Menu, Esc Close
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target?.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (els.cmdMenuModal.classList.contains('hidden')) openCmdMenu();
+    else els.cmdMenuModal.classList.add('hidden');
+    return;
+  }
+  if (e.key === 'Escape') {
+    const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+    if (openModal) { openModal.classList.add('hidden'); return; }
+    if (!els.drawer.classList.contains('closed')) {
+      selectedAgentId = null;
+      chars.setSelected(null);
+      els.drawer.classList.add('closed');
+      renderAvatarDock();
+    }
+    return;
+  }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const keyMap = { '1': 'main-hq', '2': 'ui-ux-studio', '3': 'game-dev-studio', '4': 'video-dev-studio', '5': 'all' };
+  if (keyMap[e.key]) {
+    e.preventDefault();
+    focusRoom(keyMap[e.key]);
+  }
+});
+
+window.addEventListener('resize', () => {
+  updateOrthoCamera(currentFrustumSize);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
 
 const clock = new THREE.Clock();
 let elapsed = 0;
@@ -937,16 +1118,19 @@ function animate() {
     const ease = 1 - Math.pow(1 - t, 3);
     camera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, ease);
     controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, ease);
+    camera.zoom = cameraAnim.startZoom + (1 - cameraAnim.startZoom) * ease;
+    updateOrthoCamera(cameraAnim.startFrustum + (cameraAnim.endFrustum - cameraAnim.startFrustum) * ease);
     if (t >= 1) cameraAnim = null;
   }
   controls.update();
   office.updateEnvironment(dt, elapsed, snapshot);
-  chars.update(dt, camera, window.innerWidth, window.innerHeight, snapshot?.companyZoneTargets);
+  chars.update(dt, camera, window.innerWidth, window.innerHeight, snapshot?.companyZoneTargets, activeCompanyFilter);
   renderer.render(scene, camera);
 }
 
 async function boot() {
   try {
+    applyPixelRatio();
     chars.loadModel('./assets/models/agency-creative.glb').catch(() => {});
     chars.loadModel('./assets/models/specialist.glb').catch(() => {});
     chars.loadModel('./assets/models/overflow-dev.glb').catch(() => {});
@@ -954,9 +1138,7 @@ async function boot() {
     try {
       const res = await fetch('./api/state', { cache: 'no-store' });
       const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('application/json')) {
-        initial = await res.json();
-      }
+      if (res.ok && ct.includes('application/json')) initial = await res.json();
     } catch {}
     if (initial) {
       applySnapshot(initial);
@@ -967,10 +1149,11 @@ async function boot() {
       els.wsIndicator.className = 'ws-dot online';
       els.wsIndicator.title = 'Interactive Browser Sandbox (GitHub Pages)';
     }
+    focusRoom(snapshot?.companies?.['main-hq'] ? 'main-hq' : 'all');
   } catch (err) {
     console.error('[company-office] Boot failed:', err);
   } finally {
-    setTimeout(() => els.loading.classList.add('done'), 420);
+    setTimeout(() => els.loading.classList.add('done'), 360);
   }
   animate();
 }

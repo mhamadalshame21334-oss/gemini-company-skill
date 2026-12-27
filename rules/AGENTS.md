@@ -1,11 +1,11 @@
-# Company 3D Swarm Campus — Global Planning Rule (v2.0)
+# Gemini Company Skill v3.0 — Global Planning Rule
 
 This rule is active when the `company` plugin is enabled.
 
-## When to Sync with the 3D Campus
-- Whenever running **`/plan`** or executing a **multi-step project** (3+ distinct tasks across product, UI/UX, software, game dev, video dev, or QA), sync the task breakdown and owners to the 3D War Room whiteboard using `company_sync_plan` (if available).
-- After syncing a plan, briefly mention in one sentence that the user can type **`/company`** to run the Smart Grill-Me Staffer across the 4 default departments (Software Dev HQ with shared PM & PO, UI/UX Studio, Game Dev Studio, Video Dev Studio).
-- When **`/company`** is invoked, follow `skills/company/SKILL.md`: run the Smart Grill-Me staffing interview **first**, confirm the editable plan, apply via `company_apply_staffing`, and then execute waves cleanly.
+## When to Sync with the 2.5D Pixel Campus
+- Whenever running **`/plan`** or executing a **multi-step project** (3+ distinct tasks across product, UI/UX, software, game dev, video dev, or QA), run `company_scout_project` once (read-only `<=45-line` Context Pack, zero repo clutter) and sync the plan via `company_sync_plan` if available.
+- Briefly note in one sentence that the user can type **`/company`** for the Adaptive Grill-Me & 3-Tier Trade-Off Matrix (`Option A: Best Usage`, `Option B: Balanced Mid [Recommended]`, `Option C: Best Time`).
+- When **`/company`** is invoked, follow `skills/company/SKILL.md` and the **5 Low-Usage Swarm Laws** (0-spawn default for chat/planning/1–2 file edits, Brain-vs-Hands routing, 0-token idle parking, real Wave-3 QA).
 
 ## When to Stay Silent (Zero Overhead)
-- For simple single-step questions, quick file lookups, or one-line edits, **do not** call `company_sync_plan`, `company_apply_staffing`, spawn agents, or mention `/company`.
+- For simple single-step questions, quick file lookups, or one-line edits, **do not** call MCP tools, spawn agents, or mention `/company`.

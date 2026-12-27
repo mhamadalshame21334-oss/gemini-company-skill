@@ -199,17 +199,25 @@ export const HIRE_ROLE_PRESETS = {
   'video-director': { label: 'Video Director & Scriptwriter', department: 'Video Dev', model: '/assets/models/pm.glb', portrait: '/assets/portraits/pm.png', accent: '#d98a2b', screenType: 'prd', defaultModel: 'Gemini 4 Neon' },
   'vfx-editor': { label: 'Motion & VFX Editor', department: 'Video Dev', model: '/assets/models/specialist.glb', portrait: '/assets/portraits/specialist.png', accent: '#e0a84a', screenType: 'diff', defaultModel: 'Gemini 4 Hydrogen' },
   'sound-producer': { label: 'Sound & Post Producer', department: 'Video Dev', model: '/assets/models/po.glb', portrait: '/assets/portraits/po.png', accent: '#448660', screenType: 'terminal', defaultModel: 'Gemini 4 Hydrogen' },
+  critic: { label: 'Red-Team Critic', department: 'Verification', model: '/assets/models/specialist.glb', portrait: '/assets/portraits/specialist.png', accent: '#c95b3c', screenType: 'qa', defaultModel: 'Gemini 4 Neon', defaultPersonality: 'blunt-critic' },
+};
+
+export const PERSONALITY_PRESETS = {
+  'cozy-mentor': { id: 'cozy-mentor', label: 'Cozy Mentor', tone: 'warm, calm, step-by-step, encouraging' },
+  'blunt-critic': { id: 'blunt-critic', label: 'Blunt Critic', tone: 'direct, zero-fluff, sharp, edge-case hunter' },
+  'socratic-challenger': { id: 'socratic-challenger', label: 'Socratic Challenger', tone: 'probing, trade-off focused, thoughtful questions' },
+  'pragmatic-builder': { id: 'pragmatic-builder', label: 'Pragmatic Builder', tone: 'crisp, ship-first, minimal prose, proven defaults' },
 };
 
 // Core 6 agents inside Software Development HQ (Plot 0), including shared PM & PO
 const HQ_PLOT = BUILDING_SLOTS[0];
 export const CORE_ROLES = [
-  { id: 'pm', name: 'Elena', title: 'Product Manager', department: 'Leadership', rolePreset: 'pm', companyId: 'main-hq', deskLocal: { x: -6.2, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', voiceTone: 'warm, strategic, outcome-focused', defaultActivity: 'Coordinating shared roadmap across all 4 departments' },
-  { id: 'po', name: 'Maya', title: 'Product Owner', department: 'Leadership', rolePreset: 'po', companyId: 'main-hq', deskLocal: { x: -2.8, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', voiceTone: 'organized, agile-minded, checklist-driven', defaultActivity: 'Grooming Sprint stories across Software, UI/UX, Game & Video' },
-  { id: 'architect', name: 'Marcus', title: 'Tech Lead / Architect', department: 'Leadership', rolePreset: 'architect', companyId: 'main-hq', deskLocal: { x: 0.8, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', voiceTone: 'calm, analytical, systems-first', defaultActivity: 'Designing 12-tool MCP & cross-platform adapter architecture' },
-  { id: 'frontend-dev', name: 'Leo', title: 'Frontend Developer', department: 'Software Dev', rolePreset: 'frontend-dev', companyId: 'main-hq', deskLocal: { x: 4.4, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', voiceTone: 'energetic, pragmatic, detail-sharp', defaultActivity: 'Building 6-plot Ghibli campus, Smart Staffer & Team Manager' },
-  { id: 'backend-dev', name: 'Devon', title: 'Backend Developer', department: 'Software Dev', rolePreset: 'backend-dev', companyId: 'main-hq', deskLocal: { x: 4.4, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', voiceTone: 'steady, direct, reliability-focused', defaultActivity: 'Shipping Streamable HTTP + SSE Remote MCP with Bearer auth' },
-  { id: 'qa-verifier', name: 'Nora', title: 'QA Verifier', department: 'Verification', rolePreset: 'qa-verifier', companyId: 'main-hq', deskLocal: { x: 6.8, z: -2.8, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', voiceTone: 'rigorous, fair, evidence-driven', defaultActivity: 'Auditing all 4 departments, Remote MCP & .zip release bundles' },
+  { id: 'pm', name: 'Elena', title: 'Product Manager', department: 'Leadership', rolePreset: 'pm', companyId: 'main-hq', deskLocal: { x: -6.2, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', personality: 'cozy-mentor', voiceTone: 'warm, strategic, outcome-focused', defaultActivity: 'Coordinating shared roadmap across all 4 departments' },
+  { id: 'po', name: 'Maya', title: 'Product Owner', department: 'Leadership', rolePreset: 'po', companyId: 'main-hq', deskLocal: { x: -2.8, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', personality: 'socratic-challenger', voiceTone: 'organized, agile-minded, checklist-driven', defaultActivity: 'Grooming Sprint stories across Software, UI/UX, Game & Video' },
+  { id: 'architect', name: 'Marcus', title: 'Tech Lead / Architect', rolePreset: 'architect', department: 'Leadership', companyId: 'main-hq', deskLocal: { x: 0.8, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', personality: 'socratic-challenger', voiceTone: 'calm, analytical, systems-first', defaultActivity: 'Designing 15-tool MCP, scout & low-usage swarm architecture' },
+  { id: 'frontend-dev', name: 'Leo', title: 'Frontend Developer', department: 'Software Dev', rolePreset: 'frontend-dev', companyId: 'main-hq', deskLocal: { x: 4.4, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', personality: 'pragmatic-builder', voiceTone: 'energetic, pragmatic, detail-sharp', defaultActivity: 'Building 2.5D orthographic cutaway, minimal HUD & dock' },
+  { id: 'backend-dev', name: 'Devon', title: 'Backend Developer', department: 'Software Dev', rolePreset: 'backend-dev', companyId: 'main-hq', deskLocal: { x: 4.4, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', personality: 'pragmatic-builder', voiceTone: 'steady, direct, reliability-focused', defaultActivity: 'Shipping project-scout, presets CLI & 15-tool HTTP/SSE MCP' },
+  { id: 'qa-verifier', name: 'Nora', title: 'QA Verifier', department: 'Verification', rolePreset: 'qa-verifier', companyId: 'main-hq', deskLocal: { x: 6.8, z: -2.8, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', personality: 'blunt-critic', voiceTone: 'rigorous, fair, evidence-driven', defaultActivity: 'Auditing all 4 departments, 15 MCP tools & v3.0 release bundles' },
 ].map((r) => {
   const preset = HIRE_ROLE_PRESETS[r.rolePreset];
   const desk = worldSlotCoords(HQ_PLOT, r.deskLocal);
@@ -234,6 +242,7 @@ export function normalizeRoleId(raw = '') {
   if (HIRE_ROLE_PRESETS[s]) return s;
   if (/(product.?manager|\bpm\b)/.test(s)) return 'pm';
   if (/(product.?owner|\bpo\b)/.test(s)) return 'po';
+  if (/(critic|calcifer|red.?team|adversar)/.test(s)) return 'critic';
   if (/(architect|tech.?lead)/.test(s)) return 'architect';
   if (/(game.?design)/.test(s)) return 'game-designer';
   if (/(gameplay|game.?dev|unity|godot|unreal)/.test(s)) return 'gameplay-dev';

@@ -1,8 +1,9 @@
-// Zero-backend browser sandbox simulator v4 for GitHub Pages / static hosting.
-// Mirrors 6-plot 4-default-department campus (15 agents), Smart Staffer, Move, Bulk Fire, and Archived Usage.
-import { recommendStaffing } from './staffing-advisor.js';
+// Zero-backend browser sandbox simulator v5 (v3.0.0) for GitHub Pages / static hosting.
+// Mirrors 6-plot 4-default-department campus, @critic Calcifer, 4 personalities, 3-Tier Trade-Offs, & localStorage DNA presets.
+import { buildTradeoffOptions, recommendStaffing } from './staffing-advisor.js';
 
-const STORAGE_KEY = 'company_campus_static_v4';
+const STORAGE_KEY = 'company_campus_static_v5';
+const PRESET_STORAGE_KEY = 'company_dna_presets_v3';
 
 const MODEL_PRICING = {
   'Gemini 4 Neon': { input: 2.5, output: 10.0, cacheRead: 0.35 },
@@ -132,15 +133,16 @@ const HIRE_ROLE_PRESETS = {
   'video-director': { label: 'Video Director & Scriptwriter', department: 'Video Dev', model: './assets/models/pm.glb', portrait: './assets/portraits/pm.png', accent: '#d98a2b', screenType: 'prd', defaultModel: 'Gemini 4 Neon' },
   'vfx-editor': { label: 'Motion & VFX Editor', department: 'Video Dev', model: './assets/models/specialist.glb', portrait: './assets/portraits/specialist.png', accent: '#e0a84a', screenType: 'diff', defaultModel: 'Gemini 4 Hydrogen' },
   'sound-producer': { label: 'Sound & Post Producer', department: 'Video Dev', model: './assets/models/po.glb', portrait: './assets/portraits/po.png', accent: '#448660', screenType: 'terminal', defaultModel: 'Gemini 4 Hydrogen' },
+  critic: { label: 'Red-Team Critic', department: 'Verification', model: './assets/models/specialist.glb', portrait: './assets/portraits/specialist.png', accent: '#c95b3c', screenType: 'qa', defaultModel: 'Gemini 4 Neon', defaultPersonality: 'blunt-critic' },
 };
 
 const CORE_SPECS = [
-  { id: 'pm', name: 'Elena', title: 'Product Manager', department: 'Leadership', rolePreset: 'pm', deskLocal: { x: -6.2, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Coordinating shared roadmap across all 4 departments' },
-  { id: 'po', name: 'Maya', title: 'Product Owner', department: 'Leadership', rolePreset: 'po', deskLocal: { x: -2.8, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Grooming Sprint stories across Software, UI/UX, Game & Video' },
-  { id: 'architect', name: 'Marcus', title: 'Tech Lead / Architect', department: 'Leadership', rolePreset: 'architect', deskLocal: { x: 0.8, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', activity: 'Designing 12-tool MCP & cross-platform adapter architecture' },
-  { id: 'frontend-dev', name: 'Leo', title: 'Frontend Developer', department: 'Software Dev', rolePreset: 'frontend-dev', deskLocal: { x: 4.4, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', activity: 'Building 6-plot Ghibli campus, Smart Staffer & Team Manager' },
-  { id: 'backend-dev', name: 'Devon', title: 'Backend Developer', department: 'Software Dev', rolePreset: 'backend-dev', deskLocal: { x: 4.4, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', activity: 'Shipping Streamable HTTP + SSE Remote MCP with Bearer auth' },
-  { id: 'qa-verifier', name: 'Nora', title: 'QA Verifier', department: 'Verification', rolePreset: 'qa-verifier', deskLocal: { x: 6.8, z: -2.8, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Auditing all 4 departments, Remote MCP & .zip release bundles' },
+  { id: 'pm', name: 'Elena', title: 'Product Manager', department: 'Leadership', rolePreset: 'pm', deskLocal: { x: -6.2, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', personality: 'cozy-mentor', activity: 'Coordinating shared roadmap across all 4 departments' },
+  { id: 'po', name: 'Maya', title: 'Product Owner', department: 'Leadership', rolePreset: 'po', deskLocal: { x: -2.8, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', personality: 'socratic-challenger', activity: 'Grooming Sprint stories across Software, UI/UX, Game & Video' },
+  { id: 'architect', name: 'Marcus', title: 'Tech Lead / Architect', department: 'Leadership', rolePreset: 'architect', deskLocal: { x: 0.8, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', personality: 'socratic-challenger', activity: 'Designing 15-tool MCP, scout & low-usage swarm architecture' },
+  { id: 'frontend-dev', name: 'Leo', title: 'Frontend Developer', department: 'Software Dev', rolePreset: 'frontend-dev', deskLocal: { x: 4.4, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', personality: 'pragmatic-builder', activity: 'Building 2.5D orthographic cutaway, minimal HUD & dock' },
+  { id: 'backend-dev', name: 'Devon', title: 'Backend Developer', department: 'Software Dev', rolePreset: 'backend-dev', deskLocal: { x: 4.4, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', personality: 'pragmatic-builder', activity: 'Shipping project-scout, presets CLI & 15-tool HTTP/SSE MCP' },
+  { id: 'qa-verifier', name: 'Nora', title: 'QA Verifier', department: 'Verification', rolePreset: 'qa-verifier', deskLocal: { x: 6.8, z: -2.8, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', personality: 'blunt-critic', activity: 'Auditing all 4 departments, 15 MCP tools & v3.0 release bundles' },
 ];
 
 const slugify = (s = '') => String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || `id-${Date.now().toString(36)}`;
@@ -169,6 +171,7 @@ function defaultScreen(rolePreset, title = '') {
     case 'video-director': return { screenType: 'prd', screenTitle: 'video/trailer-storyboard.md', screenLines: ['# Launch Trailer — 0:45 Cut', '00:00 Aerial campus flyover', '00:12 Smart Staffer picks 4 depts', '00:24 16-Bit toggle & desk chat'] };
     case 'vfx-editor': return { screenType: 'diff', screenTitle: 'video/timeline/edit_v04.edl', screenLines: ['SHOT_01 Campus crane', '+ LUT: Ghibli_Warm_Afternoon.cube', '+ TRANS: Soft iris dissolve (12f)'] };
     case 'sound-producer': return { screenType: 'terminal', screenTitle: 'audio/mix-master.log', screenLines: ['STEM 1: Acoustic Guitar -14.2 LUFS', 'STEM 2: Kalimba         -16.8 LUFS', 'MASTER: 48kHz / 24-bit WAV [READY]'] };
+    case 'critic': return { screenType: 'qa', screenTitle: 'qa/calcifer-redteam.md', screenLines: ['# Calcifer Red-Team Audit', '! Check failure modes before Wave 2', '! Cut scope/token bloat early', '! Verify real tests in Wave 3'] };
     default: return { screenType: 'code', screenTitle: `notes/${slugify(title || 'specialist')}.md`, screenLines: [`# ${title || 'Specialist'} Active Brief`, 'Ready for 1-on-1 desk chat, moves,', 'and Smart Staffing updates!'] };
   }
 }
@@ -195,7 +198,7 @@ function buildDefaultState() {
       deskSlot: idx, status, targetZone: status === 'war_room' ? 'war_room' : 'desk', zoneSlot: idx % 6,
       currentActivity: s.activity, spokenStatus: `Right now I'm ${s.activity.charAt(0).toLowerCase()}${s.activity.slice(1)}.`,
       activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
-      llmModel: s.defaultModel, brief: s.activity,
+      llmModel: s.defaultModel, personality: s.personality || 'pragmatic-builder', brief: s.activity,
       usage: makeUsage(3200 + idx * 840, 1100 + idx * 340, 6200 + idx * 1200, 4 + idx * 2, 180 + idx * 40, s.id === 'po' ? 90 : 18, s.defaultModel),
       unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'status', text: `${s.name} settled in at Software Development HQ` }],
     };
@@ -220,7 +223,9 @@ function buildDefaultState() {
         status: isIdle ? 'waiting' : 'working', targetZone: isIdle ? 'lounge' : 'desk', zoneSlot: i % 6,
         currentActivity: m.activity, spokenStatus: `At ${seed.label}, I'm ${m.activity.charAt(0).toLowerCase()}${m.activity.slice(1)}.`,
         activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
-        llmModel: m.llmModel, brief: m.activity,
+        llmModel: m.llmModel,
+        personality: m.personality || (seed.companyId === 'ui-ux-studio' ? 'cozy-mentor' : m.rolePreset === 'game-designer' ? 'socratic-challenger' : 'pragmatic-builder'),
+        brief: m.activity,
         usage: makeUsage(2200 + i * 650, 840 + i * 260, 3800 + i * 800, 3 + i, 120 + i * 30, isIdle ? 110 : 15, m.llmModel),
         unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'status', text: `${m.name} joined ${seed.label}` }],
       };
@@ -234,7 +239,7 @@ function buildDefaultState() {
     lighting: 'day',
     serverHealth: 'ok',
     maxWorkers: 20,
-    project: { name: 'Ghibli 4-Dept Campus', mission: 'Coordinate Software HQ (shared PM & PO), UI/UX Studio, Game Dev Studio, and Video Dev Studio.', phase: 'Interactive Web Sandbox (v2.0)' },
+    project: { name: 'Ghibli 4-Dept Campus', mission: 'Coordinate Software HQ (shared PM & PO), UI/UX Studio, Game Dev Studio, and Video Dev Studio.', phase: 'Interactive Web Sandbox (v3.0)' },
     plan: {
       columns: ['backlog', 'in_progress', 'qa', 'done'],
       stories: [
@@ -388,6 +393,7 @@ export function createStaticCampusSim(onEvent) {
     const title = String(payload.title || preset.label).slice(0, 44);
     const brief = String(payload.brief || `Active ${preset.label.toLowerCase()} inside ${co.name}`).slice(0, 180);
     const llmModel = payload.llmModel || preset.defaultModel;
+    const personality = payload.personality || preset.defaultPersonality || 'pragmatic-builder';
     const scr = defaultScreen(presetKey, title);
     const agent = {
       id, name, title, department: preset.department, rolePreset: presetKey, companyId: co.id,
@@ -395,7 +401,7 @@ export function createStaticCampusSim(onEvent) {
       status: 'working', targetZone: 'desk', zoneSlot: freeSlot % 6,
       currentActivity: brief, spokenStatus: `Hi! I just deployed to ${co.name} as ${title}. Focus: ${brief}.`,
       activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
-      llmModel, brief, usage: makeUsage(120, 45, 0, 1, 5, 0, llmModel),
+      llmModel, personality, brief, usage: makeUsage(120, 45, 0, 1, 5, 0, llmModel),
       unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'spawn', text: `Deployed ${name} (${title}) to ${co.name}` }],
     };
     state.agents[id] = agent;
@@ -460,10 +466,11 @@ export function createStaticCampusSim(onEvent) {
         const ag = state.agents[id];
         if (ag.companyId !== targetCoId) moveAgent(id, targetCoId);
         if (spec.llmModel) ag.llmModel = spec.llmModel;
+        if (spec.personality) ag.personality = spec.personality;
         if (spec.brief) { ag.brief = spec.brief; ag.currentActivity = spec.brief; }
         if (ag.usage) ag.usage.estimatedCostUsd = estimateCostUsd(ag.llmModel, ag.usage);
       } else {
-        hireAgent({ forcedId: id, name: spec.name, title: spec.title, rolePreset: spec.rolePreset || 'specialist', companyId: targetCoId, llmModel: spec.llmModel, brief: spec.brief });
+        hireAgent({ forcedId: id, name: spec.name, title: spec.title, rolePreset: spec.rolePreset || 'specialist', companyId: targetCoId, llmModel: spec.llmModel, personality: spec.personality, brief: spec.brief });
       }
     }
     if (plan.projectName) state.project.name = plan.projectName;
@@ -480,20 +487,35 @@ export function createStaticCampusSim(onEvent) {
     const userMsg = { id: uid(), sender: 'user', text: message, deliveryStatus: forceDirective ? 'queued' : 'instant', ts: nowIso() };
     state.directChats[agentId].push(userMsg);
     emit('chat:message', { agentId, message: userMsg });
-    const q = String(message || '').toLowerCase();
+    const q = String(message || '').trim().toLowerCase();
     const u = a.usage || {};
+    const pfx = a.personality === 'blunt-critic' ? '🔥 ' : a.personality === 'cozy-mentor' ? '🌿 ' : a.personality === 'socratic-challenger' ? '🤔 ' : '';
     let reply;
-    if (/usage|token|cost|spend|price|bill/.test(q)) {
-      reply = `Live usage on **${a.llmModel}**: **${u.totalTokens || 0} tokens**, **${u.toolCalls || 0} tool calls**, **$${Number(u.estimatedCostUsd || 0).toFixed(4)}** est. cost, **${u.idleZeroTokenSeconds || 0}s** zero-token idle.`;
+    if (q.startsWith('!cost') || /usage|token|cost|spend|price|bill/.test(q)) {
+      reply = `${pfx}Live usage on **${a.llmModel}**: **${u.totalTokens || 0} tokens**, **${u.toolCalls || 0} tool calls**, **$${Number(u.estimatedCostUsd || 0).toFixed(4)}** est. cost, **${u.idleZeroTokenSeconds || 0}s** 0-token idle.`;
+    } else if (q.startsWith('!board')) {
+      const stories = state.plan?.stories || [];
+      reply = `${pfx}Kanban: ` + ['backlog', 'in_progress', 'qa', 'done'].map((k) => `**${k.toUpperCase()}**: ${stories.filter((s) => s.status === k).map((s) => s.id).join(',') || '—'}`).join(' | ');
+    } else if (q.startsWith('!standup')) {
+      reply = `${pfx}**Standup**: ${Object.values(state.agents).filter((x) => x.status === 'working' || x.status === 'war_room').length} active, ${Object.values(state.agents).filter((x) => x.status === 'waiting').length} parked (0 tok).`;
+    } else if (q.startsWith('!grill')) {
+      reply = `${pfx}**${a.name} Deep-Grill (3 Qs)**: 1) Non-negotiable DoD? 2) What do we cut to save tokens? 3) Biggest failure mode?`;
+    } else if (q.startsWith('!options')) {
+      reply = `${pfx}Options: **A** Best Usage · **B** Balanced Mid [Rec] · **C** Best Time. Open **🧠 Staff** to compare live.`;
+    } else if (q.startsWith('!pitch')) {
+      reply = `${pfx}**3-Option Pitch** — Lean / Balanced [Rec] / Bold.\n🔥 **@critic Calcifer**: check edge cases, scope bloat & real Wave-3 tests!`;
     } else if (/block|stuck|error|issue/.test(q)) {
-      reply = `No blockers! Everything inside **${state.companies[a.companyId]?.name || a.companyId}** is green.`;
+      reply = `${pfx}No blockers! Everything inside **${state.companies[a.companyId]?.name || a.companyId}** is green.`;
     } else if (/diff|screen|code|file/.test(q)) {
-      reply = `Viewing \`${a.screenTitle}\`: \`${a.screenLines?.[0] || a.currentActivity}\`.`;
+      reply = `${pfx}Viewing \`${a.screenTitle}\`: \`${a.screenLines?.[0] || a.currentActivity}\`.`;
     } else {
-      reply = `At **${state.companies[a.companyId]?.name || a.companyId}**, I'm **${a.status}** on: ${a.currentActivity}.`;
+      reply = `${pfx}At **${state.companies[a.companyId]?.name || a.companyId}**, I'm **${a.status}** on: ${a.currentActivity}.`;
+    }
+    if (forceDirective && a.id !== 'po') {
+      reply += `\n\n📝 [PO Maya Sync] Queued directive under @${a.id} in browser sandbox.`;
     }
     addUsage(a, 180, 85, 0, 0);
-    const agentMsg = { id: uid(), sender: 'agent', text: reply, deliveryStatus: 'instant', ts: nowIso() };
+    const agentMsg = { id: uid(), sender: 'agent', text: reply, deliveryStatus: forceDirective ? 'queued' : 'instant', ts: nowIso() };
     state.directChats[agentId].push(agentMsg);
     emit('chat:message', { agentId, message: agentMsg });
     emit('usage:update', { agentId, usage: a.usage, totals: computeStats() });
@@ -520,6 +542,10 @@ export function createStaticCampusSim(onEvent) {
     emit('board:post', { message: bmsg });
   }
 
+  function readLocalPresets() {
+    try { return JSON.parse(localStorage.getItem(PRESET_STORAGE_KEY) || '{}'); } catch { return {}; }
+  }
+
   function handleRpc(rpc, msg = {}) {
     switch (rpc) {
       case 'lighting': state.lighting = msg.lighting || 'day'; emit('lighting:change', { lighting: state.lighting }); break;
@@ -530,8 +556,28 @@ export function createStaticCampusSim(onEvent) {
       case 'move_agent': moveAgent(msg.agentId, msg.companyId); break;
       case 'fire_agent': fireAgent(msg.agentId, msg.reason); break;
       case 'bulk_fire_agents': bulkFireAgents(msg.agentIds, msg.reason); break;
-      case 'recommend_staffing': return recommendStaffing(msg.payload || msg.answers || {});
+      case 'recommend_staffing': {
+        const answers = msg.payload || msg.answers || {};
+        return { ...recommendStaffing(answers), tradeoffs: buildTradeoffOptions(answers) };
+      }
       case 'apply_staffing': applyStaffingPlan(msg.payload || msg.plan || {}); break;
+      case 'scout_project':
+        return { ok: true, name: state.project.name, stack: ['Static Sandbox'], contextPack: `# Context Pack — ${state.project.name}\nMode: Browser Sandbox (zero repo writes)`, contextPackLines: 2 };
+      case 'list_presets':
+        return { ok: true, presets: Object.values(readLocalPresets()) };
+      case 'save_preset': {
+        const map = readLocalPresets();
+        const key = slugify(msg.name || state.project.name);
+        map[key] = { schema: 'company-dna/v3', version: '3.0.0', slug: key, name: msg.name || state.project.name, departments: Object.values(state.companies), agents: Object.values(state.agents), updatedAt: nowIso() };
+        try { localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(map)); } catch {}
+        return { ok: true, slug: key, preset: map[key] };
+      }
+      case 'load_preset': {
+        const map = readLocalPresets();
+        const preset = map[slugify(msg.name || '')];
+        if (preset && msg.apply) applyStaffingPlan({ projectName: preset.name, departments: preset.departments, agents: preset.agents });
+        return { ok: Boolean(preset), preset: preset || null };
+      }
       case 'chat': handleChat(msg.agentId, msg.message, msg.forceDirective); break;
       case 'agent_action': {
         const a = state.agents[msg.agentId];

@@ -1,14 +1,19 @@
-# AGENTS.md — Universal Multi-Platform Company Orchestrator (v2.0)
+# AGENTS.md — Universal Multi-Platform Company Orchestrator (v3.0)
 
-This repository implements **Company 3D Swarm Campus (`company`)**, compatible with **Antigravity**, **Claude Code / Claude Desktop**, **Cursor**, **Windsurf**, and **OpenAI Codex / ChatGPT**.
+This repository implements **Gemini Company Skill v3.0 (`company`)**, compatible with **Google Gemini CLI / AI Studio Gems**, **Antigravity**, **Claude Code / Desktop**, **Cursor**, **Windsurf**, and **OpenAI Codex / ChatGPT**.
 
-## How to Run `/company` on Any AI Platform
-1. Read `skills/company/SKILL.md` and `skills/company/references/roles.md`.
-2. Start with **Phase 0 — Smart Grill-Me Staffing Interview**: ask concise choices for project type (`software`, `game`, `video`, `design`, `full_launch`), deliverables, scope (`mvp`/`production`/`flagship`), budget (`lean`/`balanced`/`full`), and leadership (`shared_hq`/`dept_leads`/`minimal`).
-3. Map staffing across the **4 default departments**:
-   - **Software Development HQ** (Plot 0): shared `pm` (Elena), shared `po` (Maya), `architect` (Marcus), `frontend-dev` (Leo), `backend-dev` (Devon), `qa-verifier` (Nora)
-   - **UI/UX Design Studio** (Plot 1): `designer` (Sora), `kiki`, `chihiro`
-   - **Game Development Studio** (Plot 2): `game-designer` (Haku), `gameplay-dev` (Pazu), `game-artist` (Mei)
-   - **Video Development Studio** (Plot 3): `video-director` (Howl), `vfx-editor` (Sophie), `sound-producer` (Fio)
-4. If the `company-office` MCP server is connected (stdio or Remote Cloud `/mcp` / `/sse`), call `company_recommend_staffing` -> confirm with user -> `company_apply_staffing`, then sync wave updates via `company_update_agent` and `company_sync_plan`.
-5. Keep file ownership strictly disjoint across parallel agents and run tests before marking stories done.
+## How to Run `/company` v3.0 on Any AI Platform
+1. Read `skills/company/SKILL.md` (load `skills/company/references/{grill-modules,boardroom-protocol,commands-and-dna,roles}.md` only when triggered).
+2. Enforce the **5 Low-Usage Swarm Laws**:
+   - **Scout-Once `<=45-line` Context Pack** via `company_scout_project` (or `company scout` CLI) — read-only, zero files written to target repo.
+   - **0-Spawn In-Context Default** for chat, planning, `!pitch`, Calcifer critiques, and 1–2 file edits. Parallel subagents only for 2+ disjoint Wave-2 file slices.
+   - **Brain-vs-Hands Routing**: Pro/Neon/Carbon for `pm`, `po`, `architect`, `@critic` Calcifer, QA; Flash/Hydrogen/Helium for bounded builders.
+   - **Hard Sprint Caps & 0-Token Idle Parking** (`waiting` lounge).
+   - **Independent Wave-3 QA Gate** executing real test/build commands.
+3. **4 Default Departments + `@critic` Calcifer**:
+   - Software Development HQ (Plot 0): shared `pm` (Elena), shared `po` (Maya), `architect` (Marcus), `frontend-dev` (Leo), `backend-dev` (Devon), `qa-verifier` (Nora), plus on-demand `@critic` (Calcifer).
+   - UI/UX Design Studio (Plot 1): `designer` (Sora), `kiki`, `chihiro`.
+   - Game Development Studio (Plot 2): `game-designer` (Haku), `gameplay-dev` (Pazu), `game-artist` (Mei).
+   - Video Development Studio (Plot 3): `video-director` (Howl), `vfx-editor` (Sophie), `sound-producer` (Fio).
+4. **15 MCP Tools (`company-office` v3.0.0)**: Includes `company_scout_project`, `company_save_preset`, and `company_load_preset` (`company-dna/v3` stored outside repos in `~/.company-office/presets/`).
+5. Support sticky `@<agent>` 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `!pitch`, `!grill`, `!options`, `!standup`, `!board`, `!hire`, `!fire`, `!cost`, and `!dna`.

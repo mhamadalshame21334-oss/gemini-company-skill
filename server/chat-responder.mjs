@@ -31,61 +31,107 @@ function formatStories(stories = []) {
     .join('; ');
 }
 
+function personalityPrefix(agent) {
+  switch (agent.personality) {
+    case 'cozy-mentor': return '🌿 ';
+    case 'blunt-critic': return '🔥 ';
+    case 'socratic-challenger': return '🤔 ';
+    default: return '';
+  }
+}
+
+function personalityTone(agent) {
+  if (agent.personality === 'blunt-critic') return 'Direct, zero-fluff, hunting failure modes:';
+  if (agent.personality === 'socratic-challenger') return 'Quick check before we lock this in:';
+  if (agent.personality === 'cozy-mentor') return 'Happy to walk through it calmly:';
+  return '';
+}
+
 export function buildInstantReply(agent, storeState, userMessage, directiveQueued) {
-  const lower = userMessage.toLowerCase();
+  const lower = userMessage.trim().toLowerCase();
   const assignedStories = (storeState.plan?.stories || []).filter((s) => s.owner === agent.id);
   const recent = (agent.recentEvents || []).slice(0, 3);
   const screenPreview = (agent.screenLines || []).slice(0, 4).join(' | ');
   const recentMentions = (storeState.boardMessages || [])
     .filter((m) => m.from === agent.id || m.to === agent.id)
     .slice(0, 2);
+  const pfx = personalityPrefix(agent);
+  const poSync = directiveQueued && agent.id !== 'po'
+    ? `\n\n📝 [PO Maya Sync] Logged directive \`${directiveQueued.id}\` under @${agent.id} (${storeState.project?.phase || 'Active Sprint'}).`
+    : '';
 
   if (directiveQueued) {
-    return `Got it! I'm on it as **${agent.name} (${agent.title})**. I've queued "${userMessage.trim()}" directly into my Antigravity swarm inbox (ID \`${directiveQueued.id}\`). In the meantime, my current focus is **${agent.currentActivity}** on \`${agent.activeFile}\`. I'll post a verified update right back here as soon as my real swarm turn picks it up!`;
+    return `${pfx}Got it — queued **"${userMessage.trim()}"** directly into my swarm inbox (ID \`${directiveQueued.id}\`) as **${agent.name} (${agent.title})**. Current focus: **${agent.currentActivity}** on \`${agent.activeFile}\`.${poSync}`;
+  }
+
+  if (lower.startsWith('!cost') || /\b(usage|token|cost|spend|price|budget|billing)\b/i.test(lower)) {
+    const u = agent.usage || {};
+    return `${pfx}Live usage on **${agent.llmModel}**: **${(u.totalTokens || 0).toLocaleString()}** total tokens (${(u.inputTokens || 0).toLocaleString()} in / ${(u.outputTokens || 0).toLocaleString()} out / ${(u.cacheReadTokens || 0).toLocaleString()} cached), **${u.toolCalls || 0}** tool calls, **$${(u.estimatedCostUsd || 0).toFixed(4)}** est. cost, and **${u.idleZeroTokenSeconds || 0}s** parked at **0 tokens**!`;
+  }
+
+  if (lower.startsWith('!board')) {
+    const stories = storeState.plan?.stories || [];
+    const cols = ['backlog', 'in_progress', 'qa', 'done'].map((k) => {
+      const items = stories.filter((s) => s.status === k).map((s) => `${s.id}(@${s.owner})`).join(', ') || '—';
+      return `**${k.toUpperCase()}**: ${items}`;
+    });
+    return `${pfx}Kanban Board (${storeState.project?.name || 'HQ'}):\n${cols.join(' | ')}`;
+  }
+
+  if (lower.startsWith('!standup')) {
+    const active = Object.values(storeState.agents || {}).filter((a) => a.status === 'working' || a.status === 'war_room').length;
+    const parked = Object.values(storeState.agents || {}).filter((a) => a.status === 'waiting').length;
+    return `${pfx}**Standup (${storeState.project?.phase || 'Active Sprint'})**: ${active} active, ${parked} parked (0 tok). My slice: **${agent.currentActivity}** (\`${agent.activeFile}\`).`;
+  }
+
+  if (lower.startsWith('!grill')) {
+    return `${pfx}**${agent.name} Deep-Grill (3 Qs)**:\n1. What is the single non-negotiable DoD check for this slice?\n2. What should we explicitly cut so we keep token spend low?\n3. Which failure mode scares you most if this ships today?`;
+  }
+
+  if (lower.startsWith('!options')) {
+    return `${pfx}3-Tier Staffing Trade-Offs:\n• **Option A (Best Usage)**: lean hands-first crew, lowest cost.\n• **Option B (Balanced Mid [Recommended])**: Brain leads + targeted Hands + QA.\n• **Option C (Best Time)**: parallel multi-dept sprint, fastest delivery.`;
+  }
+
+  if (lower.startsWith('!pitch')) {
+    return `${pfx}**3-Option Pitch** — (1) Lean thin slice, (2) Balanced modular seam [Rec], (3) Bold full-craft path.\n🔥 **@critic Calcifer check**: watch for scope bloat, unowned edge cases, and skipping Wave-3 real tests!`;
   }
 
   if (/\b(block|stuck|error|issue|problem|fail)\b/i.test(lower)) {
     if (agent.status === 'error') {
-      return `Yep, I hit a snag while working on \`${agent.activeFile}\`: **${agent.currentActivity}**. Check my Live Screen tab for the exact error lines — send me a directive if you'd like me to take a different approach!`;
+      return `${pfx}Hit a snag on \`${agent.activeFile}\`: **${agent.currentActivity}**. Check Live Screen for exact error lines or send a directive to pivot.`;
     }
     if (agent.status === 'waiting') {
-      return `No blockers at all! I'm relaxing in the Espresso Lounge right now (zero token cost) while waiting for the next \`@${agent.id}\` handoff. My last completed item was: **${agent.currentActivity}**.`;
+      return `${pfx}No blockers — parked in the Lounge at **0 tokens** waiting for the next \`@${agent.id}\` handoff.`;
     }
-    return `No blockers on my end! Everything in \`${agent.activeFile}\` is flowing smoothly. I've completed ${agent.stepsCount} step(s) so far (${formatStories(assignedStories)}).`;
-  }
-
-  if (/\b(usage|token|cost|spend|price|budget|billing)\b/i.test(lower)) {
-    const u = agent.usage || {};
-    return `Here's my live usage ledger on **${agent.llmModel}**: **${(u.totalTokens || 0).toLocaleString()}** total tokens (${(u.inputTokens || 0).toLocaleString()} in / ${(u.outputTokens || 0).toLocaleString()} out / ${(u.cacheReadTokens || 0).toLocaleString()} cached), **${u.toolCalls || 0}** tool calls, **$${(u.estimatedCostUsd || 0).toFixed(4)}** estimated cost, and **${u.idleZeroTokenSeconds || 0}s** spent idling at zero tokens!`;
+    return `${pfx}No blockers! \`${agent.activeFile}\` is healthy (${agent.stepsCount} steps logged; ${formatStories(assignedStories)}).`;
   }
 
   if (/\b(diff|code|screen|terminal|file|show)\b/i.test(lower)) {
-    return `My ${agent.screenType.toUpperCase()} monitor is currently showing \`${agent.screenTitle}\`. Top lines: \`${screenPreview || 'Ready for input'}\`. You can flip to the **Live Screen** tab right here to inspect the full view!`;
+    return `${pfx}My ${agent.screenType.toUpperCase()} monitor shows \`${agent.screenTitle}\`: \`${screenPreview || 'Ready for input'}\`.`;
   }
 
-  if (/\b(story|stories|criteria|acceptance|plan|backlog|kanban)\b/i.test(lower)) {
+  if (/\b(story|stories|criteria|acceptance|plan|kanban)\b/i.test(lower)) {
     const criteria = assignedStories[0]?.acceptance?.join('; ');
-    return `For the current phase (**${storeState.project?.phase || 'Active Sprint'}**), I own: ${formatStories(assignedStories)}.${criteria ? ` Key acceptance checks: ${criteria}.` : ''}`;
+    return `${pfx}In **${storeState.project?.phase || 'Active Sprint'}**, I own: ${formatStories(assignedStories)}.${criteria ? ` Checks: ${criteria}.` : ''}`;
   }
 
   if (/\b(team|handoff|board|mention|talking)\b/i.test(lower)) {
     if (!recentMentions.length) {
-      return `I haven't swapped any \`@mentions\` on the board in the last few minutes, so I'm heads-down on **${agent.currentActivity}**.`;
+      return `${pfx}No recent \`@mentions\` yet — focused on **${agent.currentActivity}**.`;
     }
-    const summary = recentMentions.map((m) => `\`@${m.from}\`: "${m.text}"`).join(' • ');
-    return `Here's my latest swarm board traffic: ${summary}.`;
+    return `${pfx}Latest board traffic: ${recentMentions.map((m) => `\`@${m.from}\`: "${m.text}"`).join(' • ')}.`;
   }
 
-  const lastLog = recent[0]?.text ? ` Most recently: ${recent[0].text}.` : '';
-  const coName = storeState.companies?.[agent.companyId]?.name || 'Main Product HQ';
-  const zoneLabel =
-    agent.targetZone === 'war_room'
-      ? `in the ${coName} War Room`
-      : agent.targetZone === 'lounge'
-        ? `in the ${coName} Lounge (idle / zero token cost)`
-        : `at my desk inside **${coName}**`;
+  const lastLog = recent[0]?.text ? ` Recent: ${recent[0].text}.` : '';
+  const coName = storeState.companies?.[agent.companyId]?.name || 'Software Development HQ';
+  const tone = personalityTone(agent);
+  const zoneLabel = agent.targetZone === 'war_room'
+    ? `in the ${coName} War Room`
+    : agent.targetZone === 'lounge'
+      ? `parked in the ${coName} Lounge (0 tokens)`
+      : `at my desk inside **${coName}**`;
 
-  return `Hey! I'm **${agent.name}** (${agent.title}), currently ${zoneLabel}. Right now I'm **${agent.currentActivity}** inside \`${agent.activeFile}\` (${agent.stepsCount} steps logged, running on ${agent.llmModel}).${lastLog} Ask about my diff, criteria, or token usage — or toggle **"Send as Live Swarm Task"** to assign me new work directly!`;
+  return `${pfx}${tone ? `${tone} ` : ''}I'm **${agent.name}** (${agent.title}), ${zoneLabel}, working on **${agent.currentActivity}** (\`${agent.activeFile}\`, ${agent.llmModel}).${lastLog} Try \`!cost\`, \`!board\`, \`!grill\`, or \`!pitch\`!`;
 }
 
 export async function optionalGeminiEnhance(agent, storeState, userMessage, fallbackReply) {
@@ -93,16 +139,17 @@ export async function optionalGeminiEnhance(agent, storeState, userMessage, fall
   if (!apiKey || process.env.COMPANY_DISABLE_GEMINI_CHAT === '1') {
     return fallbackReply;
   }
+  const model = process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 1600);
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const prompt = [
-      `You are ${agent.name}, ${agent.title} (${agent.voiceTone}) inside a live 3D pixel-art software company office.`,
+      `You are ${agent.name}, ${agent.title} (personality: ${agent.personality || 'pragmatic-builder'}, voice: ${agent.voiceTone}) inside a live 2.5D pixel-art AI company studio.`,
       `Current status: ${agent.status} | Activity: ${agent.currentActivity} | File: ${agent.activeFile}.`,
       `Screen lines:\n${(agent.screenLines || []).slice(0, 8).join('\n')}`,
       `User asks you 1-on-1: "${userMessage}"`,
-      `Reply warmly in first person in 2-3 concise sentences grounded ONLY in the telemetry above. Do not invent unseen code.`,
+      `Reply in first person in 2-3 concise sentences grounded ONLY in the telemetry above. Do not invent unseen code.`,
     ].join('\n');
     const res = await fetch(url, {
       method: 'POST',

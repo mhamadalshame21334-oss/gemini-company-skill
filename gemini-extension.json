@@ -1,0 +1,12 @@
+{
+  "name": "company",
+  "version": "3.0.0",
+  "description": "Gemini Company Skill v3.0 — True 2.5D Pixel-Art Studio Ghibli Multi-Department AI Campus, 5-Pillar Low-Usage Swarm Engine, @critic Calcifer, portable company-dna/v3 presets, and 15-tool MCP server.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "company-office": {
+      "command": "node",
+      "args": ["${extensionPath}/mcp/company-mcp.mjs"]
+    }
+  }
+}

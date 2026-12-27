@@ -1,0 +1,105 @@
+# Commands & Portable `company-dna/v3` Schema (v3.0)
+
+Users can talk in **plain natural language** at any time — shortcuts are optional accelerators, never required syntax.
+
+---
+
+## 1. Natural Language + Shortcut Reference
+
+| Shortcut | Natural-Language Equivalent | Behavior |
+| --- | --- | --- |
+| `/company [goal]` | "Spin up a team for..." | Start Wave 0 (Scout-Once -> Adaptive Grill/Auto-Staff -> 3-Tier Matrix) |
+| `@<agent> [msg]` | "Let me talk to Calcifer / Sora..." | Enter sticky 1-on-1 room (stays active until `@all` / `!back`) |
+| `@war-room [topic]` | "Get the leads together..." | Multi-lead roundtable synthesis in one turn (0 spawns) |
+| `@all` / `!back` | "Back to the whole team" | Exit sticky 1-on-1 room back to orchestrator |
+| `!grill` | "Grill me on this project" | Launch Express (3 Qs) or Deep 5-Module Menu |
+| `!grill <agent\|topic>` | "Have Marcus grill me on auth" | 3–5 targeted specialist questions |
+| `!options` | "Compare cost vs speed options" | Show 3-Tier Trade-Off Matrix (`Best Usage` / `Balanced Mid` / `Best Time`) |
+| `!pitch [topic]` | "Pitch me 3 ways & red-team it" | 3-Option Boardroom Pitch + `@critic` Calcifer stress-test |
+| `!standup` | "Where are we?" | Compact Wave Checkpoint (`Done`, `Active`, `Parked`, `Blocked`, `Next`) |
+| `!board` | "Show the Kanban board" | 4-column Markdown board synced with `company_sync_plan` |
+| `!hire <name/role>` | "Add a security auditor" | Deploy agent onto free desk (supports personality preset & model tier) |
+| `!fire <agent-id>` | "Remove / dismiss Leo" | Dismiss agent while archiving final tokens/USD into ledger |
+| `!cost` | "How much usage have we spent?" | Usage & Cost Ledger via `company_get_usage_report` |
+| `!dna list` | "Show my saved company presets" | List `company-dna/v3` presets outside the repo |
+| `!dna save <name>` | "Save this studio team as..." | Export current campus/team/rules via `company_save_preset` |
+| `!dna load <name>` | "Load my indie-game preset" | Restore preset via `company_load_preset` |
+
+---
+
+## 2. Zero Repo Clutter Guarantee
+
+- `server/project-scout.mjs` (`company_scout_project` / `company scout`) is strictly **read-only**. It never creates `.company/`, lockfiles, notes, or config files inside the scanned project.
+- `server/presets.mjs` (`company_save_preset` / `company_load_preset` / `company presets`) stores all presets outside target repos at:
+  - `COMPANY_PRESETS_DIR` (if set), or
+  - `~/.company-office/presets/<slug>.json`.
+
+---
+
+## 3. Portable `company-dna/v3` JSON Schema
+
+```json
+{
+  "schema": "company-dna/v3",
+  "version": "3.0.0",
+  "name": "Indie Game Studio",
+  "slug": "indie-game-studio",
+  "description": "Lean 2.5D game launch crew with Calcifer red-team gates",
+  "personalityDefault": "pragmatic-builder",
+  "autonomyGates": {
+    "confirmDelete": true,
+    "confirmInstall": true,
+    "confirmRemotePush": true,
+    "maxConcurrentBuilders": 3
+  },
+  "departments": [
+    {
+      "id": "main-hq",
+      "name": "Software Development HQ",
+      "template": "product_hq",
+      "purpose": "Shared PM/PO, architecture, full-stack & QA",
+      "enabled": true
+    },
+    {
+      "id": "game-dev-studio",
+      "name": "Game Development Studio",
+      "template": "game_dev_studio",
+      "purpose": "Core loop, gameplay code & level art",
+      "enabled": true
+    }
+  ],
+  "agents": [
+    {
+      "id": "pm",
+      "name": "Elena",
+      "title": "Product Manager",
+      "rolePreset": "pm",
+      "companyId": "main-hq",
+      "llmModel": "Gemini 4 Neon",
+      "personality": "cozy-mentor",
+      "brief": "Coordinate scope and cross-dept milestones"
+    },
+    {
+      "id": "critic",
+      "name": "Calcifer",
+      "title": "Red-Team Critic",
+      "rolePreset": "critic",
+      "companyId": "main-hq",
+      "llmModel": "Gemini 4 Neon",
+      "personality": "blunt-critic",
+      "brief": "Expose hidden failure modes, scope bloat, and security gaps"
+    }
+  ],
+  "customRules": [
+    "Always run real test commands in Wave 3 before marking stories done.",
+    "Never write plugin metadata files into the user's project repo."
+  ],
+  "updatedAt": "2026-12-27T00:00:00.000Z"
+}
+```
+
+### Valid Personality IDs
+- `cozy-mentor`
+- `blunt-critic`
+- `socratic-challenger`
+- `pragmatic-builder`

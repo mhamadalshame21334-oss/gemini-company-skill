@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Builds downloadable v2.0.0 release .zip bundles using Python's stdlib zipfile module:
-//   1) dist/company-swarm-plugin-v2.0.0.zip (full runnable plugin + 3D campus + MCP + adapters)
-//   2) dist/company-skill-pack-v2.0.0.zip (+ copy to public/downloads/ for GitHub Pages direct download)
+// Builds downloadable v3.0.0 release .zip bundles using Python's stdlib zipfile module:
+//   1) dist/company-swarm-plugin-v3.0.0.zip (full runnable plugin + 2.5D campus + CLI + 15-tool MCP + Gemini/multi-platform adapters)
+//   2) dist/company-skill-pack-v3.0.0.zip (+ copy to public/downloads/ for GitHub Pages direct download)
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,10 +13,17 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const PUBLIC_DL = path.join(ROOT, 'public', 'downloads');
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '2.0.0';
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '3.0.0';
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.mkdirSync(PUBLIC_DL, { recursive: true });
+
+// Remove stale older skill-pack zips from public/downloads
+for (const old of fs.readdirSync(PUBLIC_DL)) {
+  if (old.startsWith('company-skill-pack-v') && old !== `company-skill-pack-v${VERSION}.zip`) {
+    fs.rmSync(path.join(PUBLIC_DL, old), { force: true });
+  }
+}
 
 const fullZip = path.join(DIST, `company-swarm-plugin-v${VERSION}.zip`);
 const skillZip = path.join(DIST, `company-skill-pack-v${VERSION}.zip`);
@@ -39,16 +46,19 @@ with zipfile.ZipFile(full_zip, 'w', compression=zipfile.ZIP_DEFLATED, compressle
             if fname.endswith('.log') or fname == '.DS_Store':
                 continue
             full = os.path.join(dirpath, fname)
-            arc = os.path.join('company-swarm-plugin', os.path.relpath(full, root))
+            arc = os.path.join('gemini-company-skill', os.path.relpath(full, root))
             zf.write(full, arc)
 
 skill_items = [
     'skills',
     'rules',
+    'bin',
     '.claude-plugin',
     '.cursor',
     '.windsurf',
     'platforms',
+    'gemini-extension.json',
+    'GEMINI.md',
     'CLAUDE.md',
     'AGENTS.md',
     '.mcp.json',

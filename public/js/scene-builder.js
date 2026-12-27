@@ -54,10 +54,14 @@ export function createNavGrid() {
   };
 }
 
+export const ISO_OFFSET = [18, 16.5, 18];
+
 export const CAMERA_PRESETS = {
-  campus: { pos: [0.5, 36, 52], target: [0, 0.5, 7.5] },
-  war_room: { pos: [-22.5, 8.8, 4.5], target: [-27.5, 1.4, -5.0] },
-  lounge: { pos: [-21.5, 8.2, 11.5], target: [-28.5, 1.0, 3.0] },
+  software_hq: { pos: [-23 + ISO_OFFSET[0], 0.8 + ISO_OFFSET[1], -1.5 + ISO_OFFSET[2]], target: [-23, 0.8, -1.5], frustumSize: 13.6 },
+  roomDefault: { pos: [-23 + ISO_OFFSET[0], 0.8 + ISO_OFFSET[1], -1.5 + ISO_OFFSET[2]], target: [-23, 0.8, -1.5], frustumSize: 13.6 },
+  campus: { pos: [0 + ISO_OFFSET[0], 0.6 + ISO_OFFSET[1], 7.8 + ISO_OFFSET[2]], target: [0, 0.6, 7.8], frustumSize: 42 },
+  war_room: { pos: [-27.5 + ISO_OFFSET[0], 1.2 + ISO_OFFSET[1], -5.0 + ISO_OFFSET[2]], target: [-27.5, 1.2, -5.0], frustumSize: 9.6 },
+  lounge: { pos: [-28.5 + ISO_OFFSET[0], 1.0 + ISO_OFFSET[1], 3.0 + ISO_OFFSET[2]], target: [-28.5, 1.0, 3.0], frustumSize: 9.6 },
 };
 
 // Exact STYLE_GUIDE.md Section 6 Lighting Moods
@@ -151,10 +155,18 @@ export function buildOfficeScene(scene) {
     if ((src.name || '').toLowerCase().includes('outline')) {
       return new THREE.MeshBasicMaterial({ color: 0x44352b, side: THREE.FrontSide });
     }
-    return new THREE.MeshToonMaterial({
+    const next = new THREE.MeshToonMaterial({
+      map: src.map || null,
       color: src.color ? src.color.clone() : new THREE.Color(0xffffff),
       gradientMap: toonMap,
     });
+    if (next.map) {
+      next.map.magFilter = THREE.NearestFilter;
+      next.map.minFilter = THREE.NearestFilter;
+      next.map.generateMipmaps = false;
+      next.map.needsUpdate = true;
+    }
+    return next;
   }
   function spawnCompanion(parent, url, x, y, z, rotY = 0, scale = 1.0) {
     const place = (gltf) => {
@@ -389,8 +401,8 @@ export function buildOfficeScene(scene) {
     const sideMat = arch === 'loft_hq' || arch === 'bakery_cafe' ? brickMat : plasterMat;
     const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.55, d * 0.65), sideMat);
     leftWall.position.set(leftX, 1.78, oz - d * 0.17); leftWall.castShadow = true; g.add(leftWall);
-    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.55, d * 0.48), sideMat);
-    rightWall.position.set(rightX, 1.78, oz - d * 0.25); rightWall.castShadow = true; g.add(rightWall);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, d * 0.96), sideMat);
+    rightWall.position.set(rightX, 0.28, oz); rightWall.castShadow = true; rightWall.receiveShadow = true; g.add(rightWall);
 
     // Roof eaves & timber rafters
     const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.5, 0.42, 2.35), roofMat);
@@ -412,19 +424,19 @@ export function buildOfficeScene(scene) {
     addHangingFern(g, ox - 2.6, 3.05, backZ + 1.2);
     addHangingFern(g, ox + 2.8, 3.05, backZ + 1.2);
 
-    // Carved Wooden Signboard facing plaza (clickable!)
+    // Carved Wooden Signboard mounted cleanly above North-West back-wall eaves (clickable, zero sightline occlusion!)
     const signTex = createSignboardTexture(co.name, co.purpose, pal.accent);
-    const signZ = plot.doorSide === 'south' ? oz + d / 2 - 0.1 : oz - d / 2 + 0.1;
+    const signX = ox - w * 0.24;
+    const signZ = backZ + 0.35;
     const signPost = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.28, 0.18), bTrimMat);
-    signPost.position.set(ox, 3.35, signZ); signPost.castShadow = true; g.add(signPost);
+    signPost.position.set(signX, 4.35, signZ); signPost.castShadow = true; g.add(signPost);
     const signFace = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.05), new THREE.MeshBasicMaterial({ map: signTex }));
-    signFace.position.set(ox, 3.35, signZ + (plot.doorSide === 'south' ? 0.10 : -0.10));
-    if (plot.doorSide === 'north') signFace.rotation.y = Math.PI;
+    signFace.position.set(signX, 4.35, signZ + 0.10);
     signFace.userData = { interactiveType: 'company', companyId: co.id, label: co.name };
     g.add(signFace); interactiveObjects.push(signFace);
-    for (const px of [-2.2, 2.2]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.3, 6), bTrimMat);
-      p.position.set(ox + px, 1.65, signZ); g.add(p);
+    for (const px of [-2.0, 2.0]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.65, 6), bTrimMat);
+      p.position.set(signX + px, 3.92, signZ); g.add(p);
     }
 
     // ---- Architecture-Specific Hero Cutaway Props matching 01–08! ----
@@ -562,23 +574,27 @@ export function buildOfficeScene(scene) {
     const ox = plot.originX, oz = plot.originZ;
     const pad = new THREE.Mesh(new THREE.BoxGeometry(12, 0.12, 9), toon({ color: 0x7c9e82 }));
     pad.position.set(ox, 0.02, oz); pad.receiveShadow = true; buildingsLayer.add(pad);
+    const signGrp = new THREE.Group();
+    signGrp.position.set(ox, 0, oz);
+    signGrp.rotation.y = Math.PI / 4;
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.1, 0.18), timberMat);
-    pole.position.set(ox, 1.05, oz); buildingsLayer.add(pole);
+    pole.position.set(0, 1.05, 0); signGrp.add(pole);
     const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 0.14), timberMat);
-    board.position.set(ox, 1.9, oz); buildingsLayer.add(board);
+    board.position.set(0, 1.9, 0); signGrp.add(board);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), new THREE.MeshBasicMaterial({ map: createPlotSignTexture() }));
-    face.position.set(ox, 1.9, oz + 0.08);
+    face.position.set(0, 1.9, 0.08);
     face.userData = { interactiveType: 'empty_plot', plotIndex: plot.index, label: 'Build New Company' };
-    buildingsLayer.add(face); interactiveObjects.push(face);
-    const backFace = face.clone(); backFace.position.z = oz - 0.08; backFace.rotation.y = Math.PI;
-    buildingsLayer.add(backFace); interactiveObjects.push(backFace);
+    signGrp.add(face); interactiveObjects.push(face);
+    const backFace = face.clone(); backFace.position.z = -0.08; backFace.rotation.y = Math.PI;
+    signGrp.add(backFace); interactiveObjects.push(backFace);
+    buildingsLayer.add(signGrp);
   }
 
   function setLightingMood(moodName) {
     currentMood = moodName || 'day';
     const m = LIGHTING_MOODS[currentMood] || LIGHTING_MOODS.day;
     scene.background = new THREE.Color(m.bg);
-    scene.fog = new THREE.FogExp2(m.fog, m.fogDensity);
+    scene.fog = null;
     hemi.color.setHex(m.hemiSky); hemi.groundColor.setHex(m.hemiGround); hemi.intensity = m.hemiInt;
     sun.color.setHex(m.sunColor); sun.intensity = m.sunInt; sun.position.set(...m.sunPos);
     fill.intensity = m.fillInt;
@@ -661,7 +677,11 @@ export function buildOfficeScene(scene) {
       const co = snapshot?.companies?.[coId];
       const plot = snapshot?.buildingSlots?.[co?.plotIndex ?? 0];
       if (!plot) return CAMERA_PRESETS.campus;
-      return { pos: [plot.originX + 4, 15.5, plot.originZ + 17.5], target: [plot.originX, 1.0, plot.originZ] };
+      return {
+        pos: [plot.originX + ISO_OFFSET[0], 0.8 + ISO_OFFSET[1], plot.originZ + ISO_OFFSET[2]],
+        target: [plot.originX, 0.8, plot.originZ],
+        frustumSize: 13.6,
+      };
     },
   };
 }

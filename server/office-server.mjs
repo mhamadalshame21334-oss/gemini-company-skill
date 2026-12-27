@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recommendStaffing } from '../public/js/staffing-advisor.js';
+import { buildTradeoffOptions, recommendStaffing } from '../public/js/staffing-advisor.js';
 import { handleAgentChat } from './chat-responder.mjs';
 import { DemoChoreographer } from './demo-choreographer.mjs';
 import { MCP_TOOLS, handleMcpJsonRpc } from './mcp-tools.mjs';
+import { listPresets, loadPreset, savePreset } from './presets.mjs';
+import { scoutProject } from './project-scout.mjs';
 import { CompanyStateStore } from './state-store.mjs';
 import { TranscriptWatcher, inferAgentFromFile } from './transcript-watcher.mjs';
 
@@ -100,6 +102,8 @@ export async function startOfficeServer({
   port = Number(process.env.PORT || process.env.COMPANY_OFFICE_PORT) || 4747,
   host = process.env.PORT ? '0.0.0.0' : (process.env.COMPANY_OFFICE_HOST || '127.0.0.1'),
   dataDir,
+  workspaceDir = process.env.COMPANY_WORKSPACE_DIR || process.cwd(),
+  presetsDir,
   mcpToken = process.env.COMPANY_MCP_TOKEN || '',
 } = {}) {
   const store = new CompanyStateStore(dataDir);
@@ -144,7 +148,7 @@ export async function startOfficeServer({
           ok: true,
           mode: store.state.mode,
           clients: wsClients.size,
-          version: '2.0.0',
+          version: '3.0.0',
           mcpEndpoint: '/mcp',
           sseEndpoint: '/sse',
           mcpTools: MCP_TOOLS.length,
@@ -162,7 +166,7 @@ export async function startOfficeServer({
           return sendJson(res, 200, {
             ok: true,
             name: 'company-office',
-            version: '2.0.0',
+            version: '3.0.0',
             transport: 'streamable-http',
             sseEndpoint: '/sse',
             tools: MCP_TOOLS.length,
@@ -177,7 +181,7 @@ export async function startOfficeServer({
         if (req.method === 'POST') {
           const body = await readJsonBody(req);
           const sessionId = String(req.headers['mcp-session-id'] || randomUUID());
-          const ctx = { store, demo, publicUrl };
+          const ctx = { store, demo, publicUrl, workspaceDir, presetsDir };
           if (Array.isArray(body)) {
             const results = [];
             for (const item of body) {
@@ -226,7 +230,7 @@ export async function startOfficeServer({
         const session = sseSessions.get(sessionId);
         const body = await readJsonBody(req);
         const publicUrl = `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host || `localhost:${port}`}`;
-        const out = await handleMcpJsonRpc(body, { store, demo, publicUrl });
+        const out = await handleMcpJsonRpc(body, { store, demo, publicUrl, workspaceDir, presetsDir });
         if (session && !session.res.writableEnded && out) {
           session.res.write(`event: message\ndata: ${JSON.stringify(out)}\n\n`);
         }
@@ -258,15 +262,52 @@ export async function startOfficeServer({
         return sendJson(res, 200, { ok: true });
       }
 
-      // Smart Grill-Me Staffing Advisor APIs
+      // Smart Grill-Me Staffing Advisor & 3-Tier Trade-Off APIs
       if (pathname === '/api/staffing/recommend' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        return sendJson(res, 200, { ok: true, recommendation: recommendStaffing(body) });
+        return sendJson(res, 200, { ok: true, recommendation: recommendStaffing(body), tradeoffs: buildTradeoffOptions(body) });
       }
       if (pathname === '/api/staffing/apply' && req.method === 'POST') {
         const body = await readJsonBody(req);
         demo.stop();
         return sendJson(res, 200, { ok: true, ...store.applyStaffingPlan(body) });
+      }
+
+      // Read-only Project Scout & portable company-dna/v3 Presets APIs
+      if (pathname === '/api/project/scout' && (req.method === 'POST' || req.method === 'GET')) {
+        const body = req.method === 'POST' ? await readJsonBody(req) : {};
+        const dir = body.dir || reqUrl.searchParams.get('dir') || workspaceDir;
+        return sendJson(res, 200, scoutProject(dir, { maxLines: body.maxLines }));
+      }
+      if (pathname === '/api/presets' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, presets: listPresets(presetsDir) });
+      }
+      if (pathname === '/api/presets/save' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const payload = body.preset && typeof body.preset === 'object'
+          ? { ...body.preset, name: body.name || body.preset.name }
+          : store.buildPresetFromState({
+              name: body.name,
+              description: body.description,
+              personalityDefault: body.personalityDefault,
+            });
+        return sendJson(res, 200, savePreset(body.name, payload, presetsDir));
+      }
+      if (pathname === '/api/presets/load' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!body.name) return sendJson(res, 200, { ok: true, presets: listPresets(presetsDir) });
+        const loaded = loadPreset(body.name, presetsDir);
+        if (body.apply) {
+          demo.stop();
+          const applied = store.applyStaffingPlan({
+            projectName: loaded.preset.name,
+            mission: loaded.preset.description,
+            departments: loaded.preset.departments,
+            agents: loaded.preset.agents,
+          });
+          return sendJson(res, 200, { ...loaded, applied: true, activeAgents: applied.activeAgents, activeCompanies: applied.activeCompanies });
+        }
+        return sendJson(res, 200, loaded);
       }
 
       // Multi-building companies API
@@ -418,7 +459,7 @@ export async function startOfficeServer({
         buffer = buffer.subarray(offset + maskLen + len);
         if (opcode === 0x8) { wsClients.delete(socket); socket.end(); return; }
         if (opcode === 0x9) socket.write(encodeWsPong(payload));
-        if (opcode === 0x1) handleWsRpc(payload.toString('utf8'), socket, { store, demo });
+        if (opcode === 0x1) handleWsRpc(payload.toString('utf8'), socket, { store, demo, workspaceDir, presetsDir });
       }
     });
     socket.on('close', () => wsClients.delete(socket));
@@ -504,7 +545,7 @@ function ingestHookPayload(payload, store, watcher, demo) {
   }
 }
 
-async function handleWsRpc(rawText, socket, { store, demo }) {
+async function handleWsRpc(rawText, socket, { store, demo, workspaceDir, presetsDir }) {
   let msg;
   try { msg = JSON.parse(rawText); } catch { return; }
   if (!msg || typeof msg !== 'object' || !msg.rpc) return;
@@ -548,11 +589,37 @@ async function handleWsRpc(rawText, socket, { store, demo }) {
         return reply({ ok: true, result: store.createCompany(msg.payload || msg) });
       case 'delete_company':
         return reply({ ok: true, result: store.deleteCompany(msg.companyId) });
-      case 'recommend_staffing':
-        return reply({ ok: true, result: recommendStaffing(msg.payload || msg.answers || {}) });
+      case 'recommend_staffing': {
+        const answers = msg.payload || msg.answers || {};
+        return reply({ ok: true, result: { ...recommendStaffing(answers), tradeoffs: buildTradeoffOptions(answers) } });
+      }
       case 'apply_staffing':
         demo.stop();
         return reply({ ok: true, result: store.applyStaffingPlan(msg.payload || msg.plan || {}) });
+      case 'scout_project':
+        return reply({ ok: true, result: scoutProject(msg.dir || workspaceDir || process.cwd(), { maxLines: msg.maxLines }) });
+      case 'list_presets':
+        return reply({ ok: true, result: { presets: listPresets(presetsDir) } });
+      case 'save_preset': {
+        const payload = msg.preset && typeof msg.preset === 'object'
+          ? { ...msg.preset, name: msg.name || msg.preset.name }
+          : store.buildPresetFromState({ name: msg.name, description: msg.description, personalityDefault: msg.personalityDefault });
+        return reply({ ok: true, result: savePreset(msg.name, payload, presetsDir) });
+      }
+      case 'load_preset': {
+        const loaded = loadPreset(msg.name, presetsDir);
+        if (msg.apply) {
+          demo.stop();
+          const applied = store.applyStaffingPlan({
+            projectName: loaded.preset.name,
+            mission: loaded.preset.description,
+            departments: loaded.preset.departments,
+            agents: loaded.preset.agents,
+          });
+          return reply({ ok: true, result: { ...loaded, applied: true, activeAgents: applied.activeAgents } });
+        }
+        return reply({ ok: true, result: loaded });
+      }
       case 'get_usage':
         return reply({ ok: true, result: store.getUsageReport() });
       default:

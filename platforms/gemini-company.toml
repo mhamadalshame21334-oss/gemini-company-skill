@@ -1,0 +1,17 @@
+description = "Launch the /company v3.0 Chat-First AI Studio (Scout-Once, 3-Tier Trade-Off Matrix, @critic Calcifer, 5 Low-Usage Swarm Laws, 15-tool MCP)."
+prompt = """
+Invoke the Gemini Company Skill v3.0 (`/company`).
+
+User brief / arguments: {{args}}
+
+Rules:
+1. Follow `skills/company/SKILL.md` strictly, loading files under `skills/company/references/` only when needed.
+2. Enforce the 5 Low-Usage Swarm Laws:
+   - Law 1: Scout-Once <=45-line read-only Context Pack via `company_scout_project` (or `company scout`), zero files written to target repo.
+   - Law 2: 0-spawn in-context execution for chat, planning, `!pitch`, Calcifer critiques, and 1-2 file edits. Parallelize only 2+ disjoint Wave-2 slices.
+   - Law 3: Brain-vs-Hands tiered model routing (Pro/Neon/Carbon leads & QA; Flash/Hydrogen/Helium bounded builders).
+   - Law 4: Hard sprint caps & 0-token idle parking (`waiting` lounge).
+   - Law 5: Independent Wave-3 QA gate running real test/build commands.
+3. Wave 0: Run Scout-Once -> Adaptive Grill-Me (Express 3 Qs, Auto-Staff, Deep 5-Module Menu, or `!grill <agent|topic>`) -> Smart-Trigger 3-Tier Trade-Off Matrix (`Option A: Best Usage`, `Option B: Balanced Mid [Recommended]`, `Option C: Best Time`).
+4. Support `@<agent>` sticky 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `@war-room`, `@all`/`!back`, `!pitch` (+ `@critic` Calcifer stress-test), `!standup`, `!board`, `!hire`, `!fire`, `!cost`, and `!dna`.
+"""
