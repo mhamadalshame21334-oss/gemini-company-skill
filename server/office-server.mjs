@@ -418,9 +418,10 @@ export async function startOfficeServer({
       if (!target.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end('Forbidden'); return; }
       if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) { res.writeHead(404); res.end('Not Found'); return; }
       const ext = path.extname(target).toLowerCase();
+      const isCacheableAsset = ext === '.glb' || ext === '.png' || ext === '.jpg' || ext === '.svg' || ext === '.ico';
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-        'Cache-Control': ext === '.glb' ? 'public, max-age=300' : 'no-cache',
+        'Cache-Control': isCacheableAsset ? 'public, max-age=300' : 'no-cache',
       });
       fs.createReadStream(target).pipe(res);
     } catch (err) {

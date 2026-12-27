@@ -260,7 +260,9 @@ function getOrderedRoomTabs() {
 
 function renderTopHud() {
   if (!snapshot) return;
-  els.projectName.textContent = snapshot.project?.name?.slice(0, 16) || 'Studio HQ';
+  const fullProjectName = snapshot.project?.name || 'Studio HQ';
+  els.projectName.textContent = fullProjectName;
+  els.projectName.title = fullProjectName;
   els.projectPhase.textContent = snapshot.project?.phase || 'Ready';
   els.modePill.textContent = snapshot.mode === 'live' ? 'LIVE' : 'DEMO';
   els.modePill.className = `mode-pill ${snapshot.mode === 'live' ? 'live' : 'demo'}`;
@@ -293,45 +295,72 @@ function renderAvatarDock() {
   els.avatarDock.classList.toggle('collapsed', dockCollapsed);
   els.btnDockToggle.textContent = dockCollapsed ? '▴' : '▾';
 
-  els.dockAgents.innerHTML = '';
+  const emptyEl = els.dockAgents.querySelector('.dock-empty');
   if (!visible.length) {
+    els.dockAgents.innerHTML = '';
     const empty = document.createElement('div');
-    empty.className = 'muted mono';
+    empty.className = 'dock-empty muted mono';
     empty.style.cssText = 'font-size:10px;padding:4px 6px;';
     empty.textContent = 'Empty room — open Menu (Ctrl+K) → + Hire Agent.';
     els.dockAgents.appendChild(empty);
     return;
+  }
+  if (emptyEl) emptyEl.remove();
+
+  const existing = new Map();
+  for (const el of els.dockAgents.querySelectorAll('.dock-chip[data-agent-id]')) {
+    existing.set(el.dataset.agentId, el);
+  }
+  const keepIds = new Set(visible.map((a) => a.id));
+  for (const [id, el] of existing) {
+    if (!keepIds.has(id)) el.remove();
   }
 
   for (const ag of visible) {
     const u = ag.usage || {};
     const unread = ag.unreadCount > 0 && ag.id !== selectedAgentId ? `<span class="unread-badge">${ag.unreadCount}</span>` : '';
     const isConfirm = dockFireConfirmId === ag.id;
-    const chip = document.createElement('div');
-    chip.className = `dock-chip${ag.id === selectedAgentId ? ' selected' : ''}`;
-    chip.innerHTML = `
-      <img class="dock-avatar" src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
-      <div class="dock-chip-meta">
-        <span class="dock-chip-name"><span class="dot ${esc(ag.status)}"></span>${esc(ag.name)}${unread}</span>
-        <span class="dock-chip-sub">${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</span>
-      </div>
-      <button type="button" class="roster-fire-btn${isConfirm ? ' confirm' : ''}" data-fire-id="${esc(ag.id)}" title="2-click quick-fire ${esc(ag.name)}">${isConfirm ? '✓?' : '🔥'}</button>`;
-    chip.querySelector('.roster-fire-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (dockFireConfirmId !== ag.id) {
-        dockFireConfirmId = ag.id;
-        renderAvatarDock();
-        return;
-      }
-      dockFireConfirmId = null;
-      sendRpc('fire_agent', { agentId: ag.id, reason: 'Quick-fired from Avatar Dock' });
-      if (selectedAgentId === ag.id) {
-        selectedAgentId = null;
-        els.drawer.classList.add('closed');
-      }
-      audio.playChime(392, 0.03);
-    });
-    chip.addEventListener('click', () => selectAgent(ag.id));
+    let chip = existing.get(ag.id);
+    if (!chip) {
+      chip = document.createElement('div');
+      chip.className = 'dock-chip';
+      chip.dataset.agentId = ag.id;
+      chip.innerHTML = `
+        <img class="dock-avatar" src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
+        <div class="dock-chip-meta">
+          <span class="dock-chip-name"></span>
+          <span class="dock-chip-sub"></span>
+        </div>
+        <button type="button" class="roster-fire-btn" data-fire-id="${esc(ag.id)}"></button>`;
+      chip.querySelector('.roster-fire-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (dockFireConfirmId !== ag.id) {
+          dockFireConfirmId = ag.id;
+          renderAvatarDock();
+          return;
+        }
+        dockFireConfirmId = null;
+        sendRpc('fire_agent', { agentId: ag.id, reason: 'Quick-fired from Avatar Dock' });
+        if (selectedAgentId === ag.id) {
+          selectedAgentId = null;
+          els.drawer.classList.add('closed');
+          document.body.classList.remove('inspector-open');
+        }
+        audio.playChime(392, 0.03);
+      });
+      chip.addEventListener('click', () => selectAgent(ag.id));
+    }
+    chip.classList.toggle('selected', ag.id === selectedAgentId);
+    const img = chip.querySelector('.dock-avatar');
+    const nextSrc = relUrl(ag.portrait);
+    if (img.getAttribute('src') !== nextSrc) img.src = nextSrc;
+    img.alt = ag.name;
+    chip.querySelector('.dock-chip-name').innerHTML = `<span class="dot ${esc(ag.status)}"></span>${esc(ag.name)}${unread}`;
+    chip.querySelector('.dock-chip-sub').textContent = `${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}`;
+    const fireBtn = chip.querySelector('.roster-fire-btn');
+    fireBtn.classList.toggle('confirm', isConfirm);
+    fireBtn.title = `2-click quick-fire ${ag.name}`;
+    fireBtn.textContent = isConfirm ? '✓?' : '🔥';
     els.dockAgents.appendChild(chip);
   }
 }
@@ -372,13 +401,16 @@ function renderChat(agentId) {
 function renderSelectedDrawer() {
   if (!selectedAgentId || !snapshot?.agents?.[selectedAgentId]) {
     els.drawer.classList.add('closed');
+    document.body.classList.remove('inspector-open');
     return;
   }
   const ag = snapshot.agents[selectedAgentId];
   const co = snapshot.companies?.[ag.companyId];
   const u = ag.usage || {};
   els.drawer.classList.remove('closed');
-  els.drawerPortrait.src = relUrl(ag.portrait);
+  document.body.classList.add('inspector-open');
+  const nextPortrait = relUrl(ag.portrait);
+  if (els.drawerPortrait.getAttribute('src') !== nextPortrait) els.drawerPortrait.src = nextPortrait;
   els.drawerName.textContent = ag.name;
   els.drawerStatus.textContent = ag.status.replace('_', ' ');
   els.drawerStatus.className = `status-badge ${ag.status}`;
@@ -550,8 +582,9 @@ function handleEvent(env) {
 }
 
 function connectWebSocket() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const ws = new WebSocket(`${proto}//${location.host}/ws`);
+  const wsUrl = new URL('./ws', location.href);
+  wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(wsUrl.href);
   wsSocket = ws;
   ws.addEventListener('open', () => { els.wsIndicator.className = 'ws-dot online'; });
   ws.addEventListener('message', (ev) => { try { handleEvent(JSON.parse(ev.data)); } catch {} });
@@ -1021,6 +1054,7 @@ els.btnFire.addEventListener('click', () => {
   fireConfirmId = null;
   sendRpc('fire_agent', { agentId: id, reason: 'Dismissed from Inspector Card' });
   els.drawer.classList.add('closed');
+  document.body.classList.remove('inspector-open');
   audio.playChime(392, 0.03);
 });
 
@@ -1029,6 +1063,7 @@ document.getElementById('btn-close-drawer').addEventListener('click', () => {
   fireConfirmId = null;
   chars.setSelected(null);
   els.drawer.classList.add('closed');
+  document.body.classList.remove('inspector-open');
   renderAvatarDock();
   focusRoom(activeCompanyFilter);
 });
@@ -1089,6 +1124,7 @@ window.addEventListener('keydown', (e) => {
       selectedAgentId = null;
       chars.setSelected(null);
       els.drawer.classList.add('closed');
+      document.body.classList.remove('inspector-open');
       renderAvatarDock();
     }
     return;
