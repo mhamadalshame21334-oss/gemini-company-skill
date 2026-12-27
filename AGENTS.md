@@ -16,4 +16,5 @@ This repository implements **Gemini Company Skill v3.0 (`company`)**, compatible
    - Game Development Studio (Plot 2): `game-designer` (Haku), `gameplay-dev` (Pazu), `game-artist` (Mei).
    - Video Development Studio (Plot 3): `video-director` (Howl), `vfx-editor` (Sophie), `sound-producer` (Fio).
 4. **15 MCP Tools (`company-office` v3.0.0)**: Includes `company_scout_project`, `company_save_preset`, and `company_load_preset` (`company-dna/v3` stored outside repos in `~/.company-office/presets/`).
-5. Support sticky `@<agent>` 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `!pitch`, `!grill`, `!options`, `!standup`, `!board`, `!hire`, `!fire`, `!cost`, and `!dna`.
+5. Support sticky `@<agent>` 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `!campus`/`!office`, `!handoff`, `!pitch`, `!grill`, `!options`, `!standup`, `!board`, `!hire`, `!fire`, `!cost`, and `!dna`.
+6. **Clickable Q&A + Auto-Launch + Fresh-Chat Hygiene**: Use `ask_question` for discrete choices (never duplicated prose lists), auto-launch/attach the 2.5D Pixel Campus control link on `/company` start (`.url.json` Preview card in remote Antigravity), and emit `💡 [Fresh-Chat Reminder]` only after milestones or ~25+ heavy turns (`!handoff` outputs a `<=35-line` copy-paste note, 0 repo writes).

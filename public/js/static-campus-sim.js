@@ -504,6 +504,11 @@ export function createStaticCampusSim(onEvent) {
       reply = `${pfx}Options: **A** Best Usage · **B** Balanced Mid [Rec] · **C** Best Time. Open **🧠 Staff** to compare live.`;
     } else if (q.startsWith('!pitch')) {
       reply = `${pfx}**3-Option Pitch** — Lean / Balanced [Rec] / Bold.\n🔥 **@critic Calcifer**: check edge cases, scope bloat & real Wave-3 tests!`;
+    } else if (q.startsWith('!handoff')) {
+      const open = (state.plan?.stories || []).filter((s) => s.status !== 'done').map((s) => `${s.id}[${s.status}]`).join(', ') || 'none';
+      reply = `${pfx}**Fresh-Chat Handoff Note**:\n\`/company Continue ${state.project?.name || 'Studio HQ'} | Phase: ${state.project?.phase || 'Active Sprint'} | Open: ${open} | Focus: ${a.currentActivity}\``;
+    } else if (q.startsWith('!campus') || q.startsWith('!office')) {
+      reply = `${pfx}2.5D Pixel Campus controls: keys **1–5** switch rooms, **Ctrl/Cmd+K** opens Command Menu, **🧠 Staff** compares 3 tiers, **⚡ Cost** shows usage!`;
     } else if (/block|stuck|error|issue/.test(q)) {
       reply = `${pfx}No blockers! Everything inside **${state.companies[a.companyId]?.name || a.companyId}** is green.`;
     } else if (/diff|screen|code|file/.test(q)) {

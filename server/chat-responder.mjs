@@ -96,6 +96,17 @@ export function buildInstantReply(agent, storeState, userMessage, directiveQueue
     return `${pfx}**3-Option Pitch** — (1) Lean thin slice, (2) Balanced modular seam [Rec], (3) Bold full-craft path.\n🔥 **@critic Calcifer check**: watch for scope bloat, unowned edge cases, and skipping Wave-3 real tests!`;
   }
 
+  if (lower.startsWith('!handoff')) {
+    const stories = storeState.plan?.stories || [];
+    const activeAgents = Object.values(storeState.agents || {}).filter((a) => a.status !== 'waiting').map((a) => `@${a.id}`).join(', ') || `@${agent.id}`;
+    const open = stories.filter((s) => s.status !== 'done').map((s) => `${s.id}[${s.status}](@${s.owner})`).join(', ') || 'none';
+    return `${pfx}**Fresh-Chat Handoff Note** (paste into a new chat):\n\`\`\`\n/company Continue ${storeState.project?.name || 'Studio HQ'} from handoff:\n- Phase: ${storeState.project?.phase || 'Active Sprint'} | Active Crew: ${activeAgents}\n- Open Stories: ${open}\n- Focus: ${agent.currentActivity} (${agent.activeFile})\n\`\`\``;
+  }
+
+  if (lower.startsWith('!campus') || lower.startsWith('!office')) {
+    return `${pfx}2.5D Pixel Art Campus controls: keys **1–5** switch rooms (\`1 Software\`, \`2 UI/UX\`, \`3 Game\`, \`4 Video\`, \`5 All\`), **Ctrl/Cmd+K** opens Command Menu, **🧠 Staff** compares 3 tiers, and **⚡ Cost** shows live usage!`;
+  }
+
   if (/\b(block|stuck|error|issue|problem|fail)\b/i.test(lower)) {
     if (agent.status === 'error') {
       return `${pfx}Hit a snag on \`${agent.activeFile}\`: **${agent.currentActivity}**. Check Live Screen for exact error lines or send a directive to pivot.`;

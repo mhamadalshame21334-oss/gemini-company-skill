@@ -6,17 +6,20 @@ Load this playbook when presenting staffing options, running a Boardroom Pitch (
 
 ## 1. Smart-Trigger 3-Tier Trade-Off Matrix
 
-Trigger this matrix **before** modifying code or spawning workers on any multi-step task, architectural choice, or `/company` launch. **Skip it** for casual Q&A, single-line edits, or trivial lookups (keep overhead zero).
+Trigger this choice **before** modifying code or spawning workers on any multi-step task, architectural choice, or `/company` launch. **Skip it** for casual Q&A, single-line edits, or trivial lookups (keep overhead zero).
 
-Always present exactly **3 crisp options**, using `company_recommend_staffing` when MCP is connected (it returns `tradeoffs`):
+Using `company_recommend_staffing` when MCP is connected (it returns `tradeoffs`):
+- **Interactive picker available (`ask_question`)**: **Do NOT write out the options table in chat prose.** Present the 3 tiers directly as clickable options in `ask_question`, putting `(Recommended)` first and embedding Est. Usage, Est. Time, Crew & Model Tiers right inside each option label:
+  - `(Recommended) Option B: Balanced Mid — Shared pm/po + Neon/Carbon leads + Hydrogen hands | Moderate usage | Balanced speed`
+  - `Option A: Best Usage — Lean Hydrogen/Helium crew (0–1 lead) | Lowest tokens & USD | Slowest (sequential)`
+  - `Option C: Best Time — Parallel multi-dept Neon/Carbon + Hands | Highest tokens & USD | Fastest (parallel)`
+- **Chat-only fallback (no picker UI, e.g. Gemini Web Gems / AI Studio)**: Show this compact table:
 
 | Option | Crew & Model Tiers | Est. Usage | Est. Time | Goal Fit & Trade-Off |
 | --- | --- | --- | --- | --- |
 | **Option A: Best Usage** | Lean/minimal crew (`Hydrogen`/`Helium` hands, 0–1 lead) | Lowest tokens & USD | Slowest (sequential) | Great for MVPs, tight quotas, or 1–2 file builds. Minimal coordination overhead. |
 | **Option B: Balanced Mid [Recommended]** | Shared `pm`/`po` + targeted Brain leads (`Neon`/`Carbon`) + Hands (`Hydrogen`) | Moderate tokens & USD | Balanced | **Default recommendation.** High quality-to-usage ratio with independent Wave-3 QA. |
 | **Option C: Best Time** | Parallel multi-dept crew (`Neon`/`Carbon` leads + parallel Hands slices) | Highest tokens & USD | Fastest (parallel) | Best for urgent deadlines or large disjoint cross-department launches. |
-
-After the table, ask one short line: *"Pick **A**, **B** (recommended), or **C** — or tell me which role/model to tweak."*
 
 ---
 
@@ -28,13 +31,13 @@ Use `!pitch` in Wave 1 (or anytime the user faces a non-obvious design, product,
 1. **Pitch 1 — Minimalist / Lean Path** (ship fast, smallest blast radius)
 2. **Pitch 2 — Balanced / Extensible Path [Recommended]** (clean seams, best long-term fit)
 3. **Pitch 3 — Ambitious / Differentiated Path** (highest craft/upside, higher cost/risk)
-   - For each pitch: **Core idea** (1–2 lines), **Wins** (2 bullets), **Costs/Risks** (1–2 bullets).
+   - Keep each pitch concise (**Core idea**, **Wins**, **Costs/Risks**).
 4. **Mandatory `@critic` Calcifer Red-Team Stress-Test** (Blunt Critic personality — zero sugar-coating):
    - **Kill shot / Biggest hidden failure mode**: what breaks first in real usage?
    - **Scope or token bloat trap**: which piece sounds clever but wastes usage?
    - **Security / perf / edge-case gap**: auth, data loss, subpath/CORS, state sync, or race conditions.
    - **Concrete fix**: 1–2 surgical safeguards to bake in before Wave 2.
-5. **Decision Call**: Recommend one option (with Calcifer's safeguard applied) and wait for user approval.
+5. **Decision Call**: When `ask_question` is available, let the user pick Pitch 1 / 2 `(Recommended)` / 3 (with Calcifer's safeguard baked in) directly in the clickable chat Q&A box instead of asking them to type a choice.
 
 ---
 

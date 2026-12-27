@@ -23,6 +23,8 @@ Users can talk in **plain natural language** at any time — shortcuts are optio
 | `!cost` | "How much usage have we spent?" | Usage & Cost Ledger via `company_get_usage_report` |
 | `!dna list` | "Show my saved company presets" | List `company-dna/v3` presets outside the repo |
 | `!dna save <name>` | "Save this studio team as..." | Export current campus/team/rules via `company_save_preset` |
+| `!campus` / `!office` | "Show me the pixel art office link" | Auto-launch or attach 2.5D Pixel Art Campus & surface control link |
+| `!handoff` | "Give me a handoff for a new chat" | Generate a `<=35-line` copy-paste handoff note (0 spawns, 0 repo writes) |
 | `!dna load <name>` | "Load my indie-game preset" | Restore preset via `company_load_preset` |
 
 ---
@@ -103,3 +105,37 @@ Users can talk in **plain natural language** at any time — shortcuts are optio
 - `blunt-critic`
 - `socratic-challenger`
 - `pragmatic-builder`
+
+---
+
+## 4. Smart Fresh-Chat Reminder & `!handoff` Note Template
+
+### Trigger vs Skip Rules
+- **Show 1-line reminder ONLY when:**
+  1. A major milestone / Wave-3 QA receipt just shipped,
+  2. The user switches to a brand-new feature or repository, or
+  3. The conversation is visibly heavy (~25+ turns or multiple auto-compactions).
+- **Stay silent when:** Mid-bug-fix, mid-Wave-2 slice, or on short (<15-turn) threads while prompt caching is still warm.
+- **Exact reminder line:**
+  `💡 [Fresh-Chat Reminder] Context is getting heavy (or milestone complete). Type !handoff for a <=35-line handoff note to paste into a fresh chat and keep usage low.`
+
+### `!handoff` Output Template (`<= 35` lines, 0 spawns, 0 repo writes)
+```markdown
+/company Continue <project-name> from handoff:
+- Workspace: `<path>` | Branch: `<branch>` | Test/Build: `<cmd>`
+- DNA Preset: `<slug or none>` | Tier: `<Option A|B|C>` | Crew: `<active agents + models>`
+- Locked Decisions: <2-4 bullets>
+- Non-Goals: <1-2 bullets>
+- Kanban — Done: <IDs> | Active: <IDs + owners> | Next: <IDs>
+- Key Files: `<file1>`, `<file2>`
+- Immediate Next Step: <1 crisp sentence>
+```
+Tell the user to open a new chat and paste that block.
+
+---
+
+## 5. Auto-Launch 2.5D Pixel Art Campus Control Link (`!campus`)
+
+1. **MCP connected (`company-office`)**: Call `company_open_office()` at `/company` start and after `company_apply_staffing`, returning `http://localhost:4747`. In remote Antigravity environments, also create/refresh a `UserFacing: true` `.url.json` Preview card for `http://localhost:4747` (never tell remote users to open `localhost` on their own computer).
+2. **Shell available without MCP (fresh Antigravity VM / Gemini CLI / Claude Code)**: Run `company start --port 4747 --no-open --dir <project>` as a persistent daemon (`IsDaemon: true` in Antigravity). On `EADDRINUSE`, `company start` automatically checks `/api/health` and syncs the project into the running campus. If `company` isn't installed in a fresh VM yet, clone `https://github.com/mhamadalshame21334-oss/gemini-company-skill.git` into `~/.company-office/app` (outside the project repo) and run `node ~/.company-office/app/bin/company.mjs start --port 4747 --no-open --dir <project>`.
+3. **Chat-only tools (Gemini Web Gems / Google AI Studio)**: Provide the 1-line local launch command (`company start` -> `http://localhost:4747`) or browser sandbox link.

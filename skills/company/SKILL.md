@@ -56,6 +56,19 @@ Available locally via **stdio** (`mcp/company-mcp.mjs`) or remotely via **Stream
 
 If `company-office` MCP is not connected (e.g., Gemini Web Gems / AI Studio / plain chat), execute the exact same workflow in text using Markdown tables and zero tool assumptions.
 
+## Interactive Q&A Picker Rule (Clickable Options in Chat)
+
+- Whenever asking the user to pick between options (Express/Deep Grill-Me, 3-Tier Trade-Off Matrix `Option A/B/C`, `!pitch` pick after `@critic` Calcifer's audit, Deep 5-Module Menu, personality presets, autonomy gates, or next-step actions), **always use the interactive Q&A picker tool (`ask_question` when available)** so choices appear clickable in the chat box instead of written-out lists.
+- Do **not** duplicate options in chat prose before calling `ask_question`. Put concise trade-off details right inside each option label, list the recommended choice first with `(Recommended)`, set `is_multi_select: true` when multiple picks apply, and omit manual "Other" options (the UI provides write-in automatically).
+- Use compact Markdown tables or numbered text **only** on chat-only platforms without an interactive picker UI (e.g., Gemini Web Gems / Google AI Studio).
+
+## Auto-Launch 2.5D Pixel Art Campus & Live Control Link (`!campus`)
+
+Whenever `/company` starts (or on **`!campus` / `!office`**), automatically ensure the 2.5D Pixel Art Campus is live and hand the user the link to view and control their team:
+1. **MCP connected (`company-office`)**: Call `company_open_office()` right away (and again after `company_apply_staffing`) and return the live URL (`http://localhost:4747`). In remote Antigravity environments, also create/refresh a `UserFacing: true` `.url.json` Preview card for `http://localhost:4747` (never tell remote users to open `localhost` on their own computer).
+2. **Shell available without MCP (fresh Antigravity VM / Gemini CLI / Claude Code)**: Run `company start --port 4747 --no-open --dir <project>` as a persistent background daemon (`IsDaemon: true` in Antigravity). If `company` isn't installed yet in a fresh VM, clone `https://github.com/mhamadalshame21334-oss/gemini-company-skill.git` into `~/.company-office/app` (outside the project repo — zero repo clutter) and run `node ~/.company-office/app/bin/company.mjs start --port 4747 --no-open --dir <project>`. Surface the `.url.json` Preview card (remote Antigravity) or `http://localhost:4747` link (local machine).
+3. **Chat-only tools (Gemini Web Gems / AI Studio)**: Give the 1-line local command (`company start` -> `http://localhost:4747`) or interactive browser sandbox link.
+
 ---
 
 ## Default 4-Department Roster (6 Plots, `<= 20` Agents)
@@ -72,71 +85,62 @@ Full briefs and the 4 personality presets live in [references/roles.md](./refere
 
 ## Adaptive Chat-First Workflow
 
-### Wave 0 — Scout-Once, Adaptive Grill-Me & Smart-Trigger Trade-Offs
-1. **Scout once**: Run `company_scout_project(dir)` if operating inside a local repo. Keep the `<= 45-line` Context Pack pinned mentally for the entire session.
-2. **Choose the right interview depth** (read [references/grill-modules.md](./references/grill-modules.md)):
-   - **Auto-Staff**: User already gave a concrete spec or said "auto-staff" -> skip interrogation and jump straight to the Trade-Off Matrix.
-   - **Express Grill (3 Qs, default)**: Ask at most 3 crisp questions (Goal & DoD, Hard constraints/non-goals, Budget vs Speed bias).
-   - **Deep 5-Module Menu**: Triggered by "grill me deep", high ambiguity, greenfield flagship projects, or `!grill`.
-   - **`!grill <agent|topic>`**: Targeted 3–5 question drill led by one specialist (e.g., `!grill @critic auth`, `!grill @designer onboarding`).
+### Wave 0 — Scout-Once, Auto-Launch Campus, Adaptive Grill-Me & Trade-Offs
+1. **Scout & Launch**: Run `company_scout_project(dir)` once (if inside a local repo) and auto-launch/attach the 2.5D Pixel Campus control link (`!campus`). Keep the `<= 45-line` Context Pack pinned for the session.
+2. **Choose interview depth** via `ask_question` when available (read [references/grill-modules.md](./references/grill-modules.md)):
+   - **Auto-Staff**: Rich spec or "auto-staff" -> skip interrogation, jump straight to Trade-Off picker.
+   - **Express Grill (3 Qs, default)**: Clickable `ask_question` for Goal & DoD, Cuts/Non-Goals, and Budget vs Speed bias.
+   - **Deep 5-Module Menu**: Multi-select `ask_question` menu on "grill me deep", high ambiguity, or `!grill`.
+   - **`!grill <agent|topic>`**: 3–5 targeted specialist questions (clickable when options exist).
 3. **Smart-Trigger 3-Tier Trade-Off Matrix**:
-   - Call `company_recommend_staffing(...)` (when MCP is connected) or build the matrix manually for non-trivial builds (skip for quick Q&A or 1-line edits):
-     - **Option A — Best Usage**: Smallest crew / lowest token spend, sequential execution.
-     - **Option B — Balanced Mid [Recommended]**: Brain leads + targeted Hands crew, best quality-to-usage ratio.
-     - **Option C — Best Time**: Parallel multi-department crew, fastest turnaround, higher token cost.
-   - Always show **Est. Usage**, **Est. Time**, **Goal Fit**, and **Crew & Model Tiers**. Wait for user pick before spawning or editing.
-4. **Apply**: Once confirmed, call `company_apply_staffing` and `company_open_office` (if MCP connected).
+   - Call `company_recommend_staffing(...)` (when MCP connected) for non-trivial builds (skip for Q&A / 1-line edits), and present the 3 choices (**Option A: Best Usage**, **Option B: Balanced Mid [Recommended]**, **Option C: Best Time**) via clickable `ask_question` with Est. Usage, Est. Time, Goal Fit, and Crew inside each option (table fallback only on chat-only tools).
+4. **Apply**: Call `company_apply_staffing` and refresh `company_open_office` / Preview card.
 
 ### Wave 1 — War Room Alignment, `!pitch` & `@critic` Calcifer
 - Define concise PRD scope, binary acceptance criteria (`S1..Sn`), architecture boundaries, and **strictly disjoint file ownership**.
-- For risky, architectural, or creative crossroads (or on `!pitch`), run the **3-Option Boardroom Pitch** followed by a mandatory **`@critic` Calcifer** red-team stress-test exposing hidden bugs, scope creep, security gaps, and token bloat.
+- On risky/creative crossroads or `!pitch`, run the **3-Option Boardroom Pitch** + mandatory **`@critic` Calcifer** red-team stress-test, then let the user pick via `ask_question` (see [references/boardroom-protocol.md](./references/boardroom-protocol.md)).
 - Sync the plan to the War Room whiteboard via `company_sync_plan`.
-- Check [references/boardroom-protocol.md](./references/boardroom-protocol.md) for exact templates.
 
 ### Wave 2 — Execution (0-Spawn Default or Disjoint Parallel Slices)
 - **1–2 files or tightly coupled changes**: Run directly in-context (0 spawns). Update `company_update_agent` so the campus visually reflects the active role.
-- **2+ genuinely disjoint file slices**: Dispatch parallel Hands subagents with:
-  1. Role brief + active personality preset from [references/roles.md](./references/roles.md)
-  2. The **Scout-Once `<= 45-line` Context Pack** (so they skip re-scanning)
-  3. **Exact owned file list** (never overlap!)
-  4. Binary acceptance checks + real test command
-  5. Hard instruction to stop and park once their slice finishes
-- Poll `company_poll_direct_messages("*")` between wave steps and reply with `company_reply_direct_message` for any queued desk directives.
+- **2+ genuinely disjoint file slices**: Dispatch parallel Hands subagents with role brief + personality preset ([references/roles.md](./references/roles.md)), the **Scout-Once `<= 45-line` Context Pack**, **exact disjoint file list**, binary checks + real test command, and instruction to park once done.
+- Poll `company_poll_direct_messages("*")` between wave steps and reply with `company_reply_direct_message`.
 
 ### Wave 3 — Independent QA Gate & Usage Receipt
-- Move finished stories to `qa`. Run the real build, test, and smoke commands from the Context Pack.
-- Never claim "passes" or "works" without showing the real command output.
-- If a check fails, route back to the owning builder (max 2 fix loops before surfacing options).
-- Park completed workers in `lounge` (`waiting`, 0 tokens).
-- Call `company_get_usage_report` (when MCP connected) and present a compact receipt:
-  - What shipped (clickable file links)
-  - Real test/build verification output
-  - Token/USD usage & 0-token idle savings
-  - Deferred items / risks / next command suggestion
+- Move finished stories to `qa`. Run the real build, test, and smoke commands from the Context Pack; never claim "passes" without showing real output.
+- Route failures back to the owning builder (max 2 fix loops before surfacing options via `ask_question`).
+- Park completed workers in `lounge` (`waiting`, 0 tokens), call `company_get_usage_report`, and present a compact receipt (shipped links, real verification output, token/USD & 0-token savings, deferred items/next step).
 
 ---
 
 ## Sticky `@<agent>` 1-on-1 Room & Silent PO Maya Sync
 
 When the user addresses a specific agent (`@critic`, `@architect`, `@designer`, `@pm`, `@po`, `@game-designer`, `@video-director`, etc.):
-1. **Stay sticky** in a 1-on-1 room with that agent (adopting their voice + personality preset) across follow-up turns until the user types **`@all`** or **`!back`**.
-2. **0 extra spawns** for 1-on-1 coaching, critiques, or brainstorming.
-3. Whenever a 1-on-1 conversation changes scope, priorities, acceptance checks, or creates a new task, silently append a single line at the bottom:
-   `📝 [PO Maya Sync] <short backlog/scope delta>`
-   (and call `company_sync_plan` if MCP is connected).
+1. **Stay sticky** in a 1-on-1 room with that agent (voice + personality preset) until **`@all`** or **`!back`** (0 extra spawns).
+2. Whenever a 1-on-1 changes scope, priorities, acceptance checks, or creates a task, append one quiet line at the bottom: `📝 [PO Maya Sync] <short backlog/scope delta>` (and call `company_sync_plan` if MCP connected).
+
+---
+
+## Smart Fresh-Chat Reminder & `!handoff` Note (Context Hygiene)
+
+- **Smart Reminder (never mid-task):** Append a 1-line reminder **only** after shipping a milestone / Wave-3 QA receipt, switching to a new feature/repo, or when the thread gets heavy (~25+ turns or multiple compactions). Stay silent mid-bug-fix, mid-Wave-2 slice, and on short (<15-turn) chats while prompt cache is warm:
+  `💡 [Fresh-Chat Reminder] Context is getting heavy (or milestone complete). Type !handoff for a <=35-line handoff note to paste into a fresh chat and keep usage low.`
+- **`!handoff` Command (0 spawns, 0 repo writes):** Output one copy-pasteable `<=35-line` fenced Markdown Handoff Note starting with `/company Continue <project> from handoff:` (workspace/branch/test commands, active `company-dna/v3` preset + tier + crew, locked decisions & non-goals, Kanban status + key files, and exact next step) so the user can open a fresh chat themselves.
 
 ---
 
 ## Command Shortcuts Cheat Sheet
 
-Full specification & `company-dna/v3` schema: [references/commands-and-dna.md](./references/commands-and-dna.md).
+Full specification & templates: [references/commands-and-dna.md](./references/commands-and-dna.md).
 
 | Command | Action |
 | --- | --- |
 | `@<agent>` / `@war-room` | Enter sticky 1-on-1 room with an agent or full War Room roundtable |
 | `@all` / `!back` | Exit sticky 1-on-1 mode back to full studio orchestrator |
-| `!grill [agent\|topic]` | Run Express, 5-Module Deep Menu, or specialist deep-grill |
-| `!options` | Show 3-Tier Trade-Off Matrix (`Best Usage` / `Balanced Mid` / `Best Time`) |
+| `!campus` / `!office` | Auto-launch or attach the 2.5D Pixel Art Campus and return the control link |
+| `!handoff` | Generate a `<=35-line` copy-paste handoff note for a fresh chat (0 repo writes) |
+| `!grill [agent\|topic]` | Run Express, 5-Module Deep Menu, or specialist deep-grill via `ask_question` |
+| `!options` | Present 3-Tier Trade-Off choices (`Best Usage` / `Balanced Mid` / `Best Time`) |
 | `!pitch` | 3-Option Boardroom Pitch + mandatory `@critic` Calcifer red-team audit |
 | `!standup` / `!board` | Compact wave status checkpoint or live Kanban board summary |
 | `!hire` / `!fire <id>` | Add/remove an agent (supports personality preset & archives usage) |
@@ -147,8 +151,7 @@ Full specification & `company-dna/v3` schema: [references/commands-and-dna.md](.
 
 ## Progressive-Disclosure Playbooks (Load Only When Needed)
 
-Keep context lean — read a reference file **only** when its workflow is triggered:
 - [references/grill-modules.md](./references/grill-modules.md) — Express (3 Qs), Auto-Staff, Deep 5-Module Menu, 4 Personalities & `!grill <agent|topic>`.
-- [references/boardroom-protocol.md](./references/boardroom-protocol.md) — 3-Tier Trade-Off Matrix, `!pitch` + `@critic` Calcifer stress-test, Sticky `@<agent>` + PO Maya Sync, `!standup` / `!board`.
-- [references/commands-and-dna.md](./references/commands-and-dna.md) — Complete natural-language + shortcut reference and portable `company-dna/v3` schema.
+- [references/boardroom-protocol.md](./references/boardroom-protocol.md) — 3-Tier Trade-Off picks, `!pitch` + `@critic` Calcifer stress-test, Sticky `@<agent>` + PO Maya Sync, `!standup` / `!board`.
+- [references/commands-and-dna.md](./references/commands-and-dna.md) — Shortcut reference, `company-dna/v3` schema, `!handoff` template & `!campus` auto-launch guide.
 - [references/roles.md](./references/roles.md) — All roles (including `@critic` Calcifer), brief templates, and 4 personality presets.

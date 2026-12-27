@@ -13,5 +13,7 @@ Rules:
    - Law 4: Hard sprint caps & 0-token idle parking (`waiting` lounge).
    - Law 5: Independent Wave-3 QA gate running real test/build commands.
 3. Wave 0: Run Scout-Once -> Adaptive Grill-Me (Express 3 Qs, Auto-Staff, Deep 5-Module Menu, or `!grill <agent|topic>`) -> Smart-Trigger 3-Tier Trade-Off Matrix (`Option A: Best Usage`, `Option B: Balanced Mid [Recommended]`, `Option C: Best Time`).
-4. Support `@<agent>` sticky 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `@war-room`, `@all`/`!back`, `!pitch` (+ `@critic` Calcifer stress-test), `!standup`, `!board`, `!hire`, `!fire`, `!cost`, and `!dna`.
+4. Support `@<agent>` sticky 1-on-1 rooms (with silent `📝 [PO Maya Sync]`), `@war-room`, `@all`/`!back`, `!campus`/`!office`, `!handoff`, `!pitch` (+ `@critic` Calcifer stress-test), `!standup`, `!board`, `!hire`, `!fire`, `!cost`, and `!dna`.
+5. **Interactive Q&A First**: Use clickable option pickers (`ask_question` when available) instead of written-out option lists for Grill-Me, `Option A/B/C` trade-offs, `!pitch` picks, and menus.
+6. **Auto-Launch & Fresh-Chat Hygiene**: Ensure the 2.5D Pixel Art Campus is live/attached on `/company` start (`company_open_office` or `company start --no-open`) and share the control link. Append `💡 [Fresh-Chat Reminder]` only after milestones or ~25+ heavy turns (never mid-bug-fix); `!handoff` outputs a `<=35-line` copy-paste note (0 repo writes).
 """

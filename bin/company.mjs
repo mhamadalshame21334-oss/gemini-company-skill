@@ -109,11 +109,26 @@ async function main() {
     const targetDir = path.resolve(flags.dir || process.cwd());
     const port = Number(flags.port || process.env.COMPANY_OFFICE_PORT) || 4747;
     const scout = scoutProject(targetDir);
-    const { url, store } = await startOfficeServer({ port, workspaceDir: targetDir, presetsDir });
-    store.syncPlan({ name: scout.name, workspacePath: targetDir, live: false });
-    console.log(`[company v${PKG_VERSION}] 2.5D Pixel Campus running at ${url}`);
-    console.log(`[company] Linked project: ${scout.name} (${scout.stack.join(', ') || 'Generic'}) — 0 files written to repo.`);
-    console.log(`[company] Presets folder: ${getPresetsDir(presetsDir)}`);
+    let url = `http://localhost:${port}`;
+    try {
+      const started = await startOfficeServer({ port, workspaceDir: targetDir, presetsDir });
+      url = started.url;
+      started.store.syncPlan({ name: scout.name, workspacePath: targetDir, live: false });
+      console.log(`[company v${PKG_VERSION}] 2.5D Pixel Campus running at ${url}`);
+      console.log(`[company] Linked project: ${scout.name} (${scout.stack.join(', ') || 'Generic'}) — 0 files written to repo.`);
+      console.log(`[company] Presets folder: ${getPresetsDir(presetsDir)}`);
+    } catch (err) {
+      if (err?.code !== 'EADDRINUSE') throw err;
+      const healthRes = await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => null);
+      const health = healthRes?.ok ? await healthRes.json().catch(() => null) : null;
+      if (!health?.ok) throw err;
+      await fetch(`http://127.0.0.1:${port}/api/plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: scout.name, workspacePath: targetDir, live: false }),
+      }).catch(() => {});
+      console.log(`[company v${PKG_VERSION}] 2.5D Pixel Campus already running at ${url} — synced project '${scout.name}'.`);
+    }
     if (!flags['no-open'] && process.stdout.isTTY) tryOpenBrowser(url);
     return;
   }

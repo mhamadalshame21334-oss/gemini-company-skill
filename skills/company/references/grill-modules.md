@@ -17,13 +17,13 @@ Load this playbook during **Wave 0** whenever the user runs `/company`, asks to 
 
 ## 1. Express Grill (3 Questions — Default)
 
-Use concise multiple-choice options (`ask_question` when available, else numbered options `A/B/C`) with a recommended default:
+**ALWAYS use the interactive clickable Q&A picker (`ask_question`) when available** — never write out the choices as prose bullets before calling it. Embed concise descriptions inside each clickable option, put the recommended choice first with `(Recommended)`, and omit manual "Other" options (the UI provides write-in automatically). Fall back to compact numbered `A/B/C` text only on chat-only platforms without an interactive picker.
 
-1. **Goal & DoD**: What is the single must-have outcome that makes this "done" (e.g., runnable MVP, polished release, design spec, playable loop, launch video)?
-2. **Scope & Non-Goals**: What should we explicitly **exclude** from this sprint so we don't bloat tokens or files?
-3. **Trade-Off Bias**: Prefer **Option A (Best Usage — leanest cost)**, **Option B (Balanced Mid — recommended)**, or **Option C (Best Time — parallel speed)**?
+1. **Goal & DoD**: Single must-have outcome that makes this "done" (e.g., runnable MVP, polished release, design system, playable loop, launch video).
+2. **Scope & Non-Goals**: What to explicitly **exclude** this sprint (`is_multi_select: true` works well here).
+3. **Trade-Off Bias**: **Option B: Balanced Mid (Recommended)**, **Option A: Best Usage**, or **Option C: Best Time**.
 
-After the user answers, immediately output the **3-Tier Trade-Off Matrix** (see `boardroom-protocol.md`).
+After the user picks, immediately surface the **3-Tier Trade-Off** choices via `ask_question` (see `boardroom-protocol.md`).
 
 ---
 
@@ -32,13 +32,13 @@ After the user answers, immediately output the **3-Tier Trade-Off Matrix** (see 
 When the user already gave concrete deliverables, constraints, and stack (or explicitly asks for "auto-staff"):
 1. Run `company_scout_project` once (`<= 45` lines).
 2. Infer `projectType`, `deliverables`, `scope`, `budget`, and `leadership`.
-3. Present the **3-Tier Trade-Off Matrix** directly with one sentence explaining why **Option B** is recommended. Wait for confirmation before editing code or spawning workers.
+3. Present the **3-Tier Trade-Off** choices directly via `ask_question` (with Est. Usage, Est. Time, and Crew inside each clickable option — table fallback only on chat-only tools). Wait for confirmation before editing code or spawning workers.
 
 ---
 
 ## 3. Deep 5-Module Menu
 
-When triggered, show the menu below and let the user pick one or more modules (or `all`):
+When triggered, present the 5 modules via **`ask_question` with `is_multi_select: true`** (do **not** paste the whole module list in chat prose first; run 1 selected module per turn using clickable `ask_question` prompts):
 
 ### Module 1 — Vision, Audience & Scope Cut-Lines
 - Who is the primary user and what single pain/joy matters most?
@@ -77,7 +77,7 @@ When triggered, show the menu below and let the user pick one or more modules (o
 
 ## 4. `!grill <agent|topic>` Specialist Deep-Grills
 
-Run 3–5 sharp, role-specific questions **in-context (0 spawns)** while entering a sticky 1-on-1 room with that specialist (append `📝 [PO Maya Sync]` if answers change scope):
+Run 3–5 sharp, role-specific questions **in-context (0 spawns)** while entering a sticky 1-on-1 room with that specialist — use **`ask_question`** whenever options are discrete (append `📝 [PO Maya Sync]` if answers change scope):
 
 - **`!grill @critic` (Calcifer — Blunt Critic)**: Threat model, failure modes, rollback path, single points of failure, unnecessary complexity/dependencies.
 - **`!grill @architect` (Marcus)**: Data flow, state ownership, API boundaries, migration/backwards-compat risk, disjoint file slicing.

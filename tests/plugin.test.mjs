@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { buildTradeoffOptions } from '../public/js/staffing-advisor.js';
+
+const execFileAsync = promisify(execFile);
 import { startOfficeServer } from '../server/office-server.mjs';
 import { deletePreset, listPresets, loadPreset, savePreset } from '../server/presets.mjs';
 import { scoutProject } from '../server/project-scout.mjs';
@@ -63,6 +66,18 @@ test('v3.0 manifests, Gemini files, SKILL.md playbooks, subpath safety, and zip 
 
   const rolesMd = fs.readFileSync(path.join(ROOT, 'skills/company/references/roles.md'), 'utf8');
   assert.ok(rolesMd.includes('Calcifer') && rolesMd.includes('cozy-mentor') && rolesMd.includes('blunt-critic'));
+
+  for (const token of ['!handoff', 'Fresh-Chat Reminder', '!campus', 'ask_question']) {
+    assert.ok(skillMd.includes(token), `SKILL.md missing ${token}`);
+  }
+  const commandsMd = fs.readFileSync(path.join(ROOT, 'skills/company/references/commands-and-dna.md'), 'utf8');
+  for (const token of ['!handoff', 'Fresh-Chat Reminder', '!campus', 'EADDRINUSE']) {
+    assert.ok(commandsMd.includes(token), `commands-and-dna.md missing ${token}`);
+  }
+  const grillMd = fs.readFileSync(path.join(ROOT, 'skills/company/references/grill-modules.md'), 'utf8');
+  assert.ok(grillMd.includes('ask_question'), 'grill-modules.md must mandate ask_question');
+  const boardMd = fs.readFileSync(path.join(ROOT, 'skills/company/references/boardroom-protocol.md'), 'utf8');
+  assert.ok(boardMd.includes('ask_question'), 'boardroom-protocol.md must mandate ask_question');
 
   // Subpath safety in public/index.html & public/js/*.js (no bare root-relative /assets/ or /api/ fetches)
   const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
@@ -177,6 +192,41 @@ test('buildTradeoffOptions returns Option A Best Usage, Option B Balanced Mid [R
   assert.match(opts[2].label, /Option C.*Best Time/);
   assert.ok(opts[0].estUsageTokens <= opts[1].estUsageTokens);
   assert.ok(opts[1].estUsageTokens <= opts[2].estUsageTokens);
+});
+
+test('company start attaches gracefully on EADDRINUSE and desk chat handles !handoff & !campus', async () => {
+  const dataDir = mkTempDir('company-attach-');
+  const fakeRepo = mkTempDir('company-linked-');
+  fs.writeFileSync(path.join(fakeRepo, 'package.json'), JSON.stringify({ name: 'linked-ui-kit' }), 'utf8');
+  const srv = await startOfficeServer({ port: 0, dataDir });
+  try {
+    const { stdout: out } = await execFileAsync(process.execPath, [
+      path.join(ROOT, 'bin/company.mjs'), 'start', '--port', String(srv.port), '--dir', fakeRepo, '--no-open',
+    ], { encoding: 'utf8' });
+    assert.match(out, /already running/i);
+    assert.match(out, /linked-ui-kit/);
+
+    const snap = await (await fetch(`${srv.url}/api/state`)).json();
+    assert.equal(snap.project.name, 'linked-ui-kit');
+
+    const handoffRes = await (await fetch(`${srv.url}/api/agents/pm/chat`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '!handoff' }),
+    })).json();
+    assert.equal(handoffRes.ok, true);
+    assert.match(handoffRes.agentMessage.text, /\/company Continue linked-ui-kit from handoff:/);
+
+    const campusRes = await (await fetch(`${srv.url}/api/agents/pm/chat`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '!campus' }),
+    })).json();
+    assert.equal(campusRes.ok, true);
+    assert.match(campusRes.agentMessage.text, /2\.5D Pixel Art Campus controls/);
+  } finally {
+    await srv.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(fakeRepo, { recursive: true, force: true });
+  }
 });
 
 test('hook-ingest.mjs strictly prints {} protojson stdout and updates live state', async () => {
